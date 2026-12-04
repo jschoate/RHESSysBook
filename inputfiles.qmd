@@ -15,30 +15,104 @@ Although RHESSys uses many specialized input files, only the Worldfile contains 
 
 The RHESSys landscape representation is stored in the Worldfile and provides the central structure. It defines the hierarchical organization of the watershed into discreet spatial units, establishing the spatial framework to which model inputs are applied. Each parameter and climate forcing input ultimately depends on this spatial structure to determine where and how it is applied during simulation.
 
--   perhaps a figure here to illustrate the worldfile and how input files are linked to the landscape
--   refer to throughout the chapter
+
 
 ### Spatial Hierarchy: The Landscape Representation
 
--   Hierarchical spatial containment structure
-    -   Basin
-    -   Hillslope (sub-basin)
-    -   Zone
-    -   Patch Families containing Asptatial patches
-    -   Stratum
--   Containment rules
--   processes associated with each level
+The RHESSys framework partitions the landscape into a hierarchical spatial containment structure. Although the partitioning of the landscape is different at each level in the containment hierarchy, each level is nested within its parent container and each level covers the full extent of its parent container. That is, there may be multiple hillslope spatial units (i.e. a basin's children) within a basin spatial unit (i.e. the hillslopes' parent) - but the spatial EXTENT of these child hillslopes in total is identical to the spatial extent of its parent: basin.
+
+The containment hierarchy levels are associated with different processes. Each level is defined as a particular object type (e.g. zone) that has specific storage, flux and default variables appropriate for that level. For instance, climate estimation of radiation variables occurs at the zone level. Thus, zones represent areas of similar climate. For further discussion of specific processes modeled at each level see the descriptions of RHESSys processes and algorithms. The entire landscape structure is described and parameterized in the worldfile which is an input to the RHESSys simulation. The structure of the worldfile is described below.
+
+An important aspect of the RHESSys approach is that the partitioning of the landscape is not necessarily grid based. Although the user is given considerable flexibility in choosing a partitioning strategy for the different levels, partitioning should be tailored to take advantage of the patterns of relevant variability within the landscape. The approach to the method of partitioning that is taken is specific to each level of the hierarchy and the associated processes modeled at that level. This permits efficient parameterization and reduces the error associated with landscape partitioning. Band et al. (1991), Lammers et al. (1996), Band et al. (1995) and Tague and Band (2004) provide further justification and discussion of this issue.
+
+***Basin Partitioning***
+Basins define drainage areas (the watershed of interest). Explicit routing is organized at this level to produce streamflow within the basin stream network.  Basin partitioning should be defined such that it encompass a single stream network (watershed or sub-watershed). Basins also serve as aggregating units so that output can give total landscape value for the full basin even though it is actually calculated at the patch level.
+
+***Hillslope Partitioning***
+Hillslopes (legacy name - the hillslope level is now defined by sub-basin partitoning) define areas which drain to a single point or stream reach within the stream network. Sub-basins will usually be derived based upon drainage pattern terrain partitioning. Drainage organization is done at the hillslope level. Like basins - hillslopes can be used to aggregate sub-level processes.
+
+***Zone Partitioning***
+Zones denote areas of similar climate. Zones store meteorology and energy variables such as radiation, temperature etc... Each zone is linked to an input climate station. Precipitation and temperature data, for example, from this station are modified based on zone elevation, slope and aspect relative to the climate station. Zone processing also generates climate data not available from a climate station (i.e. RHESSys will estimate radiation fluxes at the zone level if they are not available as an input). Numerous strategies exist to partition areas of similar climate. Elevation bands in a mountainous area, for example, are likely to denote similarity as discussed in Lammers et al. (1996). Distribution of climate stations can also be used to define zone partitioning, where each zone defines the area associated with a particular climate station. Zones can also be set to the same partioning as the patch level, which will enable finer processing of zone variables.
+
+***Patch Partitioning***
+Patches represent the highest resolution spatial unit. Patch level variables include fluxes such as infiltration and storages such as unsaturated zone soil moisture. Soil layer and soil moisture processing as well as litter layer dynamics, including carbon and nitrogen cycling, also occur at the patch level. The patch level partition must group together areas of similar soil moisture since soil moisture driven processes such runoff production occur at this level. The spatial resolution of the stratum containers is also defined by the patch partitioning. Although strata are separate objects, they define vertical rather than spatial layers. Patches are the lowest level in the hierarchy that can be feasibly defined spatially. Below the patches, strata are considered aspatial. Processes occur at the sub-patch, or stratum, level (e.g. vegetation growth), they just can't be mapped spatially. Patches must, therefore, also group together areas of similar stratum cover (e.g. vegetation). This is consistent with the definition of patch partitioning based on soil moisture since areas of different canopy cover will likely maintain different soil moisture storages and fluxes. Patches therefore are often an overlay of several different maps, such as wetness index, vegetation cover and, when explicit routing is used, the stream and road networks. The rationale for including the stream network at this level is discussed in Tague and Band (2004).
+
+***Stratum Partitioning***
+Strata define vertical, aspatial layers within the patch. Processes such as photosynthesis and transpiration are modeled at the stratum level. Unlike other levels, however, strata can define multiple vertical layers. Each stratum corresponds to a different layer such as overstory or understory in a canopy structure. The number of vertical layers is defined by the user. A height variable associated with each strata defines its processing relative to the other strata (i.e. incoming radiation is extinguished through the multiple layers according to height). There can also be multiple strata at the same height. 
+
+
 
 ### Structural Index: Worldfile Architecture
-
+(my notes for content)
 -   worldfile format
 -   spatial unit ID's\
 -   parent-child linking logic (stratum/patch ID's built on patch family ID)
 -   values for stores and fluxes organized at each spatial level
 -   Linking identifiers (ID's) pointing to the associated definition & climate files
 
-### Template File: The Recipe
+Each level of the spatial hierarchy has definition files associated with it (zone also has climate files associated with it), linked by a parameter ID (parm_ID):
 
+Basin level: basin_parm_ID
+Hillslope level: hill_parm_ID
+Zone level: zone_parm_ID & zone_basestation_ID
+Patch level: soil_parm_ID & landuse_parm_ID
+Canopy_strata level: veg_parm_ID
+
+These parameter ID state variables are defined by an ID which corresponds to the associated ID in a definition (default) file, as well as a base station ID that references climate files. The definition files contain parameters describing typical behavioral characteristics.
+
+***Climate**
+The _zone spatial level includes a state variable called zone_basestation_ID - typically defined by a number representing a single base station ID (multiple base stations can be used when data from multiple stations exists within a watershed - in which case a map of ID's would be necessary defining areas to which each base station input will be applied). This same ID is assigned to both the zone_basestation_ID state variable in the worldfile and the base_station_ID in the climate Base Station file.
+
+***Vegetation***
+For example, the _canopy_strata spatial level includes a state variable called veg_parm_ID - it can be defined either by a single ID (homogeneous vegetation), or a map of multiple ID's (when there are multiple vegetation types in the landscape).
+
+If using a single vegetation type, i.e. deciduous with an ID of 3, the veg_parm_ID is defined by a value of 3.0 in the worldfile as well as the default file. This will reference the veg_deciduous.def file (directory/file name must be listed in the worldfile header so RHESSys knows where to locate the file), which contains the parameter stratum_default_ID with a value of 3.0.
+This is how the worldfile knows what behavioral parameters to use for a particular kind of vegetation for a _canopy_strata defined as 3.0 (i.e. deciduous).
+
+For state variables that may have multiple behavioral characteristics (like vegetation and soil) or temporal inputs (like climate), an ID establishes a link between the spatial extent of occurrence and the behavioral input information (linking together what’s happening to where it’s happening). A map delineates where something occurs, and the def files and clim files specify what or how something occurs in a location/area (i.e. a map indicates where a soil type of sandy loam occurs, and a def file specifies the behavior of that soil type).
+
+When there are multiple types of something (veg, soil, landuse), the parm_ID state variable is linked with the map of multiple ID's (the program to generate the worldfile will assign the ID's associated with each patch based on their location in the map).
+Each definition and climate base station file is assigned a unique ID. If a landscape characteristic is homogenous (i.e. one soil type, one veg type, or one set of climate inputs across the entire landscape), a single parameter ID (parm_ID) is used to define a state variable. If a landscape characteristic is heterogeneous (i.e. climate inputs from multiple sources, multiple soil/veg types, across the landscape), a map name that corresponds to multiple ID’s assigned in a GIS spatial layer is used to define the ID state variable.
+
+For example, if your model includes multiple vegetation types, you would need a map designating the spatial extent of each veg type - with a unique number identifying each type. You would then have a veg def file for each of those veg types, and each veg def file would be defined by a parm_ID that corresponds to the parm_ID used in the map for that veg type; i.e. if your veg map uses the parm_ID 7 to designate areas of Douglas fir in your map, then use a stratum_default_ID of 7 in the def file veg_douglasfir.def.
+
+The worldfile header tells RHESSys what clim/def files to read in and where to find them. The corresponding ID assigned to a state variable and a clim/def file links the worldfile to the input def/clim file (worldfile indicates where a thing is occurring, and def/clim files indicate what or how a thing is occurring).
+
+The worldfile is generated with a program that references the spatial maps and a text document (the template) defining initial state variables (starting point for each variable), and the ID's that link to the default files. Within the worldfile, each spatial level is associated with the following items:
+
+  -   Identifier: each instance within a level is assigned an ID based on the map used to partition that level.
+  -   State Variables: values for stores and fluxes organized at each spatial level are initialized at the start of the simulation, typically changing as the simulation runs (i.e. saturation deficit within the patch level)
+  -   A link to a climate station: link between the zone level and a particular climate station and the climate timeseries input information.
+
+A worldfile generation program expands the a text file (the template) that contains that information to assign the initial values defined within each level to every basin, hillslope, zone, patch, and stratum within the geographic extent of each respective spatial unit (i.e. the initial values set in the template for vegetation C&N values will be assigned to every stratum - each stratum will initially be identical with regard to C&N stores - thus necessitating spin-up). Because the worldfile for a complex landscape may contain hundreds of lines, a program is used to automatically generate the worldfile from spatial data layers defined with a GIS program, and the text file (template).
+
+#### **RHESSys-Multiscale (RHESSys-MSR)**
+
+  -   New aspatial approach is superimposed on the original spatially explicit routing within RHESSys
+  -   Allows the model to better account for forest density reduction, species interactions, and urban eco-hydrology
+  -   Allows for finer scale lateral water and nutrient transport often driven by land cover heterogeneity rather than topographic gradients (i.e., redistribution of water between open space and vegetated patches, or between roofs and lawns in the urban context).
+
+***How It Works***
+Multiscale routing (MSR) allows for interactions (notably the routing of water and shading between) among model units (a patch family unit containing multiple patches) and their associated vegetation types that are typically at scales too small (<30m) to characterize explicitly. Hypothetically, this allows for the (within patch family) transfer of water between neighboring patches of thinned and unthinned trees, or from a sidewalk to a lawn – none of which would typically be represented/accounted for when modeling at a 30m grid (patch) cell.
+Example: ONE patch family, containing THREE patches: patch1 (tree & grass), patch2 (shrub & grass), and patch3 (grass only)
+(insert figure here)
+
+***Characterization in RHESSys***
+RHESSys uses patches as the smallest spatial unit. Multiscale routing leverages the existing spatial units in RHESSys by placing multiple patches in the exact same location. These co-located patches together are a patch family, and the routing of multiscale routing, termed “local routing” occurs between these patches, in addition to the normal topographic hillslope routing present in RHESSys which functions as normal.
+
+  -   Patches reflect distributions of land cover (species, open-space gaps)
+  -   Assumes that these land covers are well mixed within a patch family
+  -   Exchanges based on rules (e.g., root accessibility) and moisture gradients
+  -   Multiple aspatial patches within a family allow for within patch heterogeneity
+  -   Aspatial patches can differ by:
+      -   vegetation type (biomass, height, root depth)
+      -   Surface coverage (open areas, thinned areas, remaining trees)
+      -   surface properties (litter)
+  -   Exchanges of water between trees, between trees and open space (root-based access to neighboring tree stores)
+
+
+### Template File: The Recipe
+my notes for section
 -   set of instructions used to build the model's digital spatial landscape
 -   links GIS raster data to the hierarchical structure
 -   maps rules from input files to spatial structure
@@ -49,15 +123,88 @@ The RHESSys landscape representation is stored in the Worldfile and provides the
 -   program applies the template instructions to each spatial unit, expanding the rules to the extent of the defined watershed area, resulting in the Worldfile
 -   Diagram: Spatial layers -\> Template rules -\> Expansion -\> Finished Worldfile
 
+The template is essentially a set of instructions that tells the program how to assign the initial values for each of the state variables within a spatial object at each level of the spatial hierarchy. Within the template file are initial values for variables such as carbon and nitrogen stores, or references to images (maps) that hold those values.
+
+There are 3 things that need to be initialized in the template:
+
+**1. Definition of the spatial layers**
+Spatial definition of the world objects (ie. basin, hillslope, zone, patch, and stratum) can be identified by looking at the lines beginning with an underscore (ie. _basin). Each level in the spatial hierarchy is defined using a raster map. A specific format must be used to define the various partitions as follows:
+
+|spatial level|	map name |	extent|
+|-------------|----------|--------|
+|_world	|basin map name|	1
+|_basin	|basin map name|	1
+|_hillslope	|sub-basin map name|	1
+|_zone	|patch map name|	1
+|_patch	|patch map name|	1
+|_canopy_strata	|patch map name|	1 or 2
+
+
+Spatial level indicates the level of the spatial heirarchy, and map_name identifies the raster map which defines the spatial partition. Extent specifies the number of vertical layers defined at that particular level of the spatial hierarchy. The extent parameter allows for non-spatial partitioning at a given level in the spatial hierarchy. 
+
+**2. Initialization of state variables**
+Generally, there are two ways to initialize state variables: assign a constant value, or use a map to assign values. This allows soil or vegetation to either be of one homogeneous coverage or vary throughout the landscape, in which case you would reference a map containing multiple ID's. The default ID's used to identify soil and vegetation types in a map correspond to the ID's in the default files. The format for variables in the template is as follows:
+
+||||
+|---------------|---------|------------------|
+|Variable_name	|Function	|Constant_Value/Map|
+
+
+***A. Assign a constant value Example:***
+
+|Variable_name	|Function	|Constant_Value/Map|
+---------------|---------|------------------|
+|soil_default_ID	|value|	3.0|
+
+Assigning a constant value of 3 (the default ID for sandyloam) to the variable soil_default_id within the _patch level would indicate a constant soil type (sandyloam) across the landscape.
+
+***B. Use a map to assign values Example:***
+
+|soil_default_ID	|mode	|variable_soils|
+|---------------|---------|------------------|
+|(variable_name)|	(function)|	(map name)|
+
+
+In this example, the map *variable_soils* is a map of soils that vary across the landscape. The function mode takes the modal values from the map used. There are different ways to use maps (mode, averages, with an equation). Note that for map ID's with variables that should not be averaged, mode must be used.
+
+***3. Assigning default ID's and base-stations***
+The beginning (header) of the template file lists the default and climate station files that will be used to describe the parameters associated with the world objects. Each level of the spatial hierarchy (basin, hillslope, zone, patch, and stratum) has default files associated with it. A climate base station that links to the climate data files must also be listed. The template header lists the number of default files that correspond to a given variable (i.e. number of soil or vegetation types), as well as the number of climate base stations, followed by the location and name of the default file or base station file. Climate inputs are linked to particular zones by the climate station ID affiliated with that zone. A single climate station (or base station) will typically serve multiple zones within the landscape. 
+
+
+(insert Linked by ID figure here)
+
 ### Definition File Link: Parameter Integration
 
--   def files define WHAT parameters are applied to associated level, Worldfile defines WHERE they live spatially
+Definition files define WHAT parameters are applied to associated level, Worldfile defines WHERE they live spatially.
+Parameter Default files (parameter definition files) can be thought of as parameters describing typical soil, vegetation, and land use characteristics. The specific default files that will be used, and the values used for each variable within those default files, will vary depending on the project at hand. While the typical default files available reflect general parameter values, sensitivity analysis/calibration is typically necessary to fine tune values as characteristics can vary significantly across different ecosystems due to differences in species composition, soil properties, and climate.
+
+Each level of the spatial hierarchy contains (at minimum) a default identifier (ID) number. This ID number maintains consistency of every object from basin through strata for all IDs associated with a level (i.e. when using multiple soil types in a watershed, the patch level would have multiple soil IDs associated with it).
+
+Default ID numbers must be whole numbers, and are unique to a spatial level. The same number can be used in default files at different spatial levels, but when a spatial level is associated with multiple default files, each respective default file for that level must have a different number (i.e. two soil files using ID numbers 1 and 2, and three vegetation files using ID numbers 1, 2, and 3 is acceptable).
+
+ 
 
 ### Climate Link: Base Station Integration
-
+(my notes for section)
 -   how climate maps to spatial units
 -   how climate inputs are distributed across the landscape
 -   spatial resolution of climate inputs - the spatial unit applied to
+
+A base station file tells RHESSys where to find a set of climate time series and what to know about the place the measurements came from. Think of it as a label for a weather source: "this is station 101, it sits at this elevation, and its data lives in these files."
+
+Climate belongs to a location rather than to any one patch, so RHESSys keeps it in its own file. The worldfile then points to it. Several zones can share the same base station, and a watershed can have more than one base station if different parts of it need different climate data. [Confirm that this matches how your tools handle multiple stations.]
+
+***How it connects to the other files***
+
+-   To the worldfile. Each zone in the worldfile carries a zone_basestation_ID. That number has to match the base_station_id in the base station file, or RHESSys won't know which climate to use.
+  -   To the climate files. The base station file gives a path and a PREFIX for each time step (daily, in most projects). RHESSys adds an extension to that prefix to find each variable: .rain, .tmin, and .tmax are required, and any optional inputs use the same prefix, as listed in the Climate Data section.
+  -   To the landscape. The station's elevation (z_coordinate) lets RHESSys account for the difference between where the data was measured and where each zone sits. [Confirm that this is how elevation is used, and whether it applies to temperature only or also precipitation.]
+
+
+
+
+
+
 
 ### Bringing the Landscape to Life
 
@@ -70,16 +217,70 @@ The RHESSys landscape representation is stored in the Worldfile and provides the
 -   File types associated with each level
 -   Parameter values constant through simulation
 
+The Default files contain parameters that describe characteristics of the variables associated with each object (level) of the spatial hierarchy. Each parameter is assigned a value that stays constant through time, these control the performance of the parameters associated with an object. For example, the patch object would have default files associated with it that describe the characteristics of the soil type identified in each patch. Such parameter files are associated with each level of the spatial hierarchy. A library of commonly used parameter files assigned to specific soil, vegetation, and land use types has been developed based on extensive literature research and calibration. 
+
+ -   The basin default file structure primarily contains only the default file identifier (ID).
+
+  -   The Hillslope default file can include parameters associated with the timing, drainage, and movement of groundwater flow and storage associated with the hillslope object.
+Code legacy requires that the object/level is still named hillslope, but with current code and practice - this level actually referse to the subbasins within the full watershed basin.
+
+  -   The zone default file contains atmospheric parameters associated with zone objects. The values provided in the standard zone default file (and set in the code) are likely to be reasonably invariant for many environments, therefore, is a good first source in the absence of atmospheric research specific to a study site.
+
+  -   Soil default files describe characteristics of particular soil types associated with the patch object. Soil files address the routing and input of water at the patch level, vertical soil moisture processing, soil biogeochemistry, litter processes, and fluxes such as infiltration, saturation zone recharge, and soil nutrient cycling.
+
+  -   Land use default files can characterize an area as undeveloped or developed by altering infiltration due to roads and accounting for additional nitrogen and water inputs from irrigation and septic tanks.
+
+  -   The stratum default files describe characteristics of different vegetation types and associated processes such as carbon allocation, radiation interception, respiration, stomatal physiology, phenology, etc..
+  
+At minimum, definition files must include a default_ID parameter. If no other parameters are defined in a def file, then predetermined values defined in the RHESSys code will be used for all other parameters. RHESSys code defines zone parameter values based on ‘standard’ atmospheric values, vegetation values are defined for a conifer, soil values are set to a sandy loam, and land use is set to undeveloped. You can include all available applicable parameters in a def file, or include just the ones that you want to differ from the value set as the default value in the code. Parameters included in the def files must contain the value you want to assign to a parameter, and the exact parameter name (if the parameter name is incorrect, then RHESSys will use the default value set in the code).
+
+A default file could include:
+
+  -   Only the zone_default_ID (so the default values are used for each parameter)
+  -   zone_default_ID + all zone parameters
+  -   zone_default_ID + just a few parameters where you want to use a value other than the value set in RHESSys code
+  
+This structure applies to all def files (basin, hill, zone, soil, land use, veg).
+all parameter values included in a definition file will be read in and set by the precise parameter name labeling the value (as defined within RHESSys code), therefore, inaccurate/misspelled parameter names in a definition file will be ignored by RHESSys code, and the default value set in the code will automatically be used for the mislabeled parameter.
+
+For example, the default vegetation parameter values within the code are set to an evergreen (conifer) vegetation type. The default value set in the code for the direct radiation absorption coefficient (K_absorptance) parameter found within the vegetation definition file is 0.80. However, if you are running your model with a vegetation type of grass - you want the model to run with a K_absorptance value of 0.65. If the parameter name in your grass definition file for the direct radiation absorption coefficient is not included or misspelled (i.e. K_apsorbtance rather than the correct spelling of K_absorptance - as has often found to be the case!), then the conifer tree default value for K_absorptance of 0.80 will be used rather than the 0.65 you want for grass.
+
+(contemplating whether to insert tables listing each default files parameters here, or provide a link, put them in the appendix)
+
+
 ## Base station file: The Climate Hub
 
 -   points to the set of climate data input files
 -   provides climate station identifier
 -   connects climate forcing to zones in the worldfile
 
+Each met station is represented by a unique base_station file, which references a set of climate data inputs. At minimum, a set of climate inputs include precipitation, maximum temperature, & minimum temperature; there are also a number of optional inputs that can be included. (one timeseries file for each of the climate variable inputs, all sharing the same prefix to create a set of climate inputs). A base_station file is linked to the zone level of the worldfile by an ID. The timeseries inputs referenced in the base_station will be applied to all areas of a watershed linked to that base_station file by an ID affiliated with a zone (assigned as the base_station_ID in the base_station file and referenced by the zone_basestation_ID in the worldfile). A single met station (base_station) will typically serve multiple (or all) zones within the landscape. Each distinct set of climate station data is described by a unique base_station file.
+
+***Reading the file***
+
+The file is plain text, with one value per line and the parameter name after it. The lines fall into three groups:
+
+  -   Identity and location. The ID, the x and y coordinates, and the elevation.
+  -   Station characteristics. The general LAI for the watershed (effective_lai) and the height of the sensor (screen_height).
+  -   Time series pointers. A prefix and a count of optional inputs for each time step: annual, monthly, daily, and hourly. Most projects only use daily, so the other three stay at their placeholder values.
+  
+  -   revise for gridded climate base station
+
+
 ## Header File: The Directory
 
 -   an index of all the definition/climate files RHESSys needs to run a simulation
 -   connects the Worldfile to the Climate/Definiton files - how the ID's get linked
+
+The worldfile stores IDs, not files. A patch says "soil type 3" and "vegetation type 5," and a zone says "base station 101." The header file is the conduit between the ID's in the worldfile and the climate and default files they correspond to. It lists the def files and base station files RHESSys should use for the simulaiton. The IDs used to identify soil and vegetation types in a map correspond to the IDs in the default files.
+
+The worldfile header file lists the definition (default) files and the climate base station(s) that will be used to describe the parameters & climate inputs associated with the world objects. Each world object level of the spatial hierarchy (basin, hillslope, zone, patch, and stratum) has definition (default) files associated with it. Additionally, a climate base_station file that links the zone level to the input climate data files must also be listed. The header format lists the number of definition and climate files that correspond to a given object (i.e. number of soil or vegetation types, number of climate base stations), followed by the location and names of the applicable definition files and base station files (either full path to def/clim files should be listed, or path set up to find files relative to where RHESSys command line will be run from).
+
+How it connects to the other files
+
+The worldfile supplies the IDs, and the header supplies the files. The base station ID in the worldfile's zone entries has to match a base station file listed in the header.
+The def files hold the parameter values you gathered in the Parameterization Data section.
+The base station files point on to the climate time series.
 
 ## Flowtable: The Plumbing
 
@@ -87,6 +288,14 @@ The RHESSys landscape representation is stored in the Worldfile and provides the
 -   Topographic data about each patch
 -   Routing, Patch connectivity, neighbors
 -   Partitioning flow, upland patches, stream patches
+
+A Flowtable is used to describe the connectivity between patches and hillslopes.A flowtable is a required input when RHESSys invokes the explicit routing option.
+  -   Defines linkages between spatial units
+  -   Denotes upslope and downslope neighbours for each patch
+  -   Supports multiple flowpath routing
+  -   Includes partitioning of flow to downslope neighbours
+  -   Differentiates between patches which contain streams and upslope patches
+  -   Defines flow network topology
 
 ## Tecfile and Output Filters: Simulation Control
 
