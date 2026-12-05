@@ -1,47 +1,324 @@
 # User-Acquired Data (The Ingredients)
 
--   here introduce what each item is, why necessary, sources to obtain
+Getting RHESSys up and running takes a few kinds of data, and it helps to think of them by what they're used for.
 
-## Spatial Data
+First, you need data to **set up** the model, meaning the spatial information used to build the `worldfile` and `flowtable`. At minimum that's a Digital Elevation Model (DEM) to define your basin, stream network, and topography. Adding other spatial layers like land cover (vegetation), soils, and land use makes the landscape more realistic by telling the model what's growing where, what it's growing in, and where there is development.
 
--   Required
-    -   DEM (source to obtain)
-        -   DEM Derivatives - generation discussed in later section:
-            -   Watershed Basin boundary
-            -   Sub-basins (hillslopes)
-            -   Slope/Aspect
-            -   E/W Horizons
-            -   Stream Network
-            -   Patches
-    -   Watershed outlet - gauge location coordinates
--   Recommended (typical) or when applicable:
-    -   Vegetation cover
-    -   Soils
-    -   Landcover/Landuse
-    -   Roads
-    -   Impervious areas
-    -   Climate base stations
-    -   Aspatial rules ID map for multi-scale routing
+Second, you need data to **run** the model. This starts with climate time-series data to drive the simulation, which at minimum means daily precipitation and minimum and maximum temperature. Additional climate data such as wind, humidity, radiation, and vapor pressure deficit (VPD) are optional, but they improve the calculations (particularly when running the fire model).
 
-## Climate Data
+You also need vegetation and soil parameter values for the definition (def) files. The RHESSys parameter library provides defaults for general vegetation and soil types that you can use as a starting point, and you may find existing parameter files that match your ecosystem or region. But vegetation and soil traits vary with species, landscape position, and local conditions, so a single library value rarely fits a whole basin. You'll want to gather realistic ranges from the literature, field measurements, or regional surveys to guide calibration.
 
--   Timeseries data
--   Required meteorologic data
--   Optional meteorologic data
--   About Supported options
-    -   local station data (point)
-    -   gridded products
-        -   ascii
-        -   NetCDF
-    -   pros/cons of using each
-    -   sources to obtain
+Third, you need observational data to calibrate and **evaluate** the model's performance. Streamflow, snow, flux tower records, and vegetation measurements like LAI and NPP help to tune parameters and judge whether the model is representing your watershed well. Without them, you can get RHESSys to produce output, but you can't tell whether that output is believable.
+
+This chapter covers what to gather and where to find it. The next chapter covers the RHESSys-specific files and the tools that turn the data you've collected into the input files necessary to run the model.
+
+## Data to set up the model
+
+### Spatial Data
+
+*Used for: model setup (building the `worldfile` and `flowtable`)*
+
+Spatial data describes the physical layout of your watershed: the high and low points, steep and gentle areas, what's growing where, and what lies beneath the surface. The DEM is the one thing you absolutely need to generate the spatial layers RHESSys needs. However, additional optional spatial data adds realism.
+
+### ***Required***
+
+| Data    | What it's for   | Format & Units     | Where to get it  |
+|---------|-----------------|--------------------|------------------|
+| DEM  | Defines your basin, topography, and stream network| Projected raster GeoTIFF, meters  | [Option A](#sec-option-a) (download with our tool) or [Option B](#sec-option-b) (use your own)   |
+| Watershed outlet (stream gauge coordinates) | Everything that drains to this point becomes your basin  | Decimal degrees, WGS84 (EPSG:4326)  | [USGS NWIS Mapper](https://www.usgs.gov/tools/national-water-information-system-nwis-mapper) ([steps to use below](#sec-gauge-coords)) or other agency records  |
+| EPSG code for the UTM zone that contains your watershed  | Reprojects you data form latitude/longitude into meters      | Integer code for WGS84/UTM zone     | A UTM Zone finder e.g. [AeroYantra UTM Zone Finder](https://gis.aeroyantra.com/tools/utm-zone-finder)   |
+| Landscape bounding box coordinates (only if using our download tool) | The extent to download; must contain your whole watershed plus a buffer | Decimal degrees, WGS 84 (EPSG:4326) | web-based viewers (eliminate once able to automate), [EPA WATERS GeoViewer](https://www.epa.gov/waterdata/waters-geoviewer); [USGS National Map](https://apps.nationalmap.gov/downloader/#/) |
+| Spatial resolution (only if using our download tool)  | Sets the cell size of your final DEM    | meters   | Based on project needs; See Project Design chapter |
+
+
+Most of the spatial layers RHESSys needs (basin and sub-basin boundaries, slope, aspect, E/W horizons, stream network, patches) are derived from the DEM. We'll generate those in a later section, so for now all you need to gather is the DEM and your outlet location.
+
+#### **Getting your DEM**
+
+##### **Option A: Download with our R tool** {#sec-option-a}
+
+If you don't have a DEM, we've developed an R function that pulls one from USGS 3DEP (formerly NED), reprojects it, and sets the resolution for you. To use it, you'll need:
+
+-   the gauge coordinates for your watershed outlet (see above)
+-   the EPSG code for the UTM zone that contains your watershed. The zone comes from your longitude, and for WGS84 in the northern hemisphere the code is 326 followed by the two-digit zone number (zone 10N is 32610). In the southern hemisphere it's 327 followed by the zone. A UTM zone finder will tell you your zone.
+-   the desired resolution (see the Project Design chapter for how to choose it)
+-   the landscape bounding box: the four corner coordinates (xmin, ymin, xmax, ymax) of a rectangle that completely contains your watershed, with a buffer around it. Open your watershed in one of the web viewers listed in the table and read the coordinates off the corners. The buffer matters because edge cells give unreliable results during raster processing, especially when we build the patch raster. But the bigger the box, the more raster processing you'll need, so don't include more than necessary. (eliminate once automated in script)
+
+##### **Option B: Use you own DEM** {#sec-option-b}
+
+If you already have a DEM, or you're getting one from a public repository, a web download portal, or an internal database (a lidar survey, a state agency, a previous project), you can skip the download step. Sources to obtain a DEM yourself: USGS 3DEP via the National Map downloader, SRTM for global coverage, state or local lidar. Check that your DEM:
+
+-   is a GeoTIFF
+-   has no big gaps or no-data holes (small pits and sinks are normal, and we'll deal with them when we derive the stream network)
+-   extends a few kilometers beyond your watershed boundary. That buffer prevents edge effects during raster processing, particularly when building the patch raster. As in Option A, don't include much more than you need, since a bigger DEM means more processing.
+-   Your DEM also needs to be in a projected coordinate system with units in meters (UTM). If it already is, you're set. If it's in latitude/longitude (degrees), you can run it through the same reprojection step our tool uses and just skip the download command. In that case you'll need the EPSG code for your UTM zone and the resolution you want, as in Option A.
+
+#### **Finding your gauge coordinates** {#sec-gauge-coords}
+
+-   Open the USGS [NWIS Mapper](https://www.usgs.gov/tools/national-water-information-system-nwis-mapper) and search for your area of interest.
+-   Click the monitoring location point for your gauge.
+-   In the panel on the right, click View Monitoring location page.
+-   Scroll down to Location details and information
+-   Scroll past the Location manuscript information at the top of the page to metadata table below, where you will find the WGS84 decimal lat/long values Important Note on Coordinate Datums: Do not use the degrees-minutes-seconds coordinates listed in the Location Manuscript text. Many legacy USGS gages were originally surveyed in NAD27, which is offset by 60 to 100+ meters from modern datums, while those that were surveyed in NAD83 are within about a meter of WGS84, which is generally negligible at the resolutions we work at. The values in the metadata table have already been transformed by the USGS into WGS84 (EPSG:4326) so that your pour point aligns accurately with modern digital elevation models (DEMs) and stream networks.
+
+### ***Optional/Recommended (or as applicable to your site)***
+
+These layers aren't strictly required, but they make the landscape more realistic. They tell RHESSys what's growing where, what it's growing in, and where people have changed things. As a rule, vegetation and soils are the ones most watersheds should have, and the others depend on your site.
+
+| Data   | What it's for | Format & units | Where to get it | 
+|--------|---------------|----------------|-----------------|
+| Vegetation cover | Assigns vegetation types across the landscape, which link to vegetation parameters in the def files |  Categorical raster (a type ID per cell) ([see note](#sec-vegetation)), projected to match your DEM | LANDFIRE, NLCD, local vegetation maps | 
+| Soils  | Assigns soil types across the landscape, which link to soil parameters in the def files | Categorical raster (a soil ID per cell), or continuous property maps ([see note](#sec-soils)), projected to match your DEM | gSSURGO, gNATSGO, SSURGO, STATSGO2 (U.S.), POLARIS (U.S., gap-free), SoilGrids (global)   | 
+| Land cover / land use | Identifies developed, agricultural, or otherwise managed areas  | Categorical raster, projected to match your DEM  | NLCD, or county and state records |
+| Roads   | Captures roads that change how water moves across and off the landscape   | Vector lines or raster, projected to match your DEM  | Census TIGER/Line, or local agencies  |        
+| Impervious areas  | Represents surfaces water can't soak into | Raster of percent or fraction impervious, projected to match your DEM  | NLCD impervious surface layer  |    |Fire history (fire return interval, perimeters, burn severity)|	Shows where and when fires have burned, so you can account for disturbance in your vegetation maps and initial conditions [and/or set up fire model inputs]	| Vector perimeters or categorical/continuous rasters (burn severity), projected to match your DEM | 	LANDFIRE, CAL FIRE | 
+
+#### ***Which vegetation source?*** {#sec-vegetation}
+
+Vegetation maps tell RHESSys what's growing where, and they may provide additional properties like height or LAI. A good source for RHESSys is one whose classes are detailed enough to separate vegetation that behaves differently (conifer vs. chaparral vs. grass), but not so detailed that you can't parameterize them. Too few classes (like "shrub" or "evergreen forest") means each class may lump together very different vegetation, so a single parameter set may fit poorly. Too many classes (hundreds of specific vegetation types) means you'll be merging many of them anyway, because you won't have parameters for each.
+
+##### **Vegetation Data Sources Overview**
+
+
+| Dataset | Coveraage & scale  | Format & resolution   | Best for          |
+|---------|--------------------|-----------------------|-------------------|
+| [LANDFIRE](https://www.landfire.gov/)  | U.S. (CONUS, Alaska, Hawaii) | Categorical and continuous rasters (30 m)  | Detailed vegetation types plus cover and height layers in one source |
+| [NLCD](https://www.mrlc.gov/) | U.S. (CONUS)  | Categorical raster (30 m), with separate tree canopy and impervious layers | Broad land cover classes and simple, consistent classification       |
+| Regional vegetation maps (e.g., CALVEG in California)     | Regional     | Usually vector polygons     | Locally accurate types, often the best option where one exists  |
+| [ESA WorldCover](https://esa-worldcover.org/en)       | Global     | Categorical raster (10 m)   | Broad land cover outside the U.S.         |
+| MODIS land cover ([MCD12Q1](https://www.earthdata.nasa.gov/data/catalog/lpcloud-mcd12q1-061)) | Global  | Categorical raster (500 m)    | Coarse global coverage where nothing better exists  |
+
+#### ***Which soils source?*** {#sec-soils}
+
+Soil data comes in two flavors::
+
+-   Soil map units (gSSURGO, gNATSGO, SSURGO, STATSGO2) give you polygons or cells labeled with a map unit ID. These convert into a soil ID raster, but each map unit can contain several soil components, so you'll need to decide how to summarize them (for example, by taking the dominant component).
+-   Continuous soil properties (POLARIS, SoilGrids) give you gridded values like sand, silt, and clay fractions and hydraulic properties. You'll classify these into soil types that match your def files, or use them to inform parameter values.
+
+In the U.S., gNATSGO is the map-unit option that fills SSURGO gaps (using STATSGO2), and POLARIS is the continuous-property option that has no gaps. Outside the U.S., SoilGrids is the choice.
+
+##### **Soil Data Sources Overview**
+
+| Dataset  | Coverage & Scale  | Format & Resolution  | Best For |
+|----------|-------------------|----------------------|----------|
+| [POLARIS](https://github.com/lhmrosso/XPolaris) (include R script I have to download & process)  | Contiguous U.S. (CONUS)  | Continuous GeoTIFF rasters (30 m) | Ready-to-use continuous soil property grids without county seams or missing gaps. |
+| [gSSURGO](https://www.nrcs.usda.gov/resources/data-and-reports/gridded-soil-survey-geographic-gssurgo-database)| U.S. (by state or CONUS)     | Gridded raster (10 m state / 30 m CONUS) + attribute tables | High-resolution USDA soil mapping where complete survey coverage exists.          |
+| [gNATSGO](https://www.nrcs.usda.gov/resources/data-and-reports/gridded-national-soil-survey-geographic-database-gnatsgo)  | U.S. (by state or CONUS)     | Gridded raster (10 m state / 30 m CONUS) + attribute tables | Official USDA coverage that seamlessly fills SSURGO gaps with STATSGO2.           |
+| [SSURGO](https://www.nrcs.usda.gov/resources/data-and-reports/soil-survey-geographic-database-ssurgo) / [STATSGO2](https://www.nrcs.usda.gov/resources/data-and-reports/description-of-statsgo2-database) | U.S. (county/state/national) | Vector polygons + tabular data  | Custom vector-to-raster processing or coarse regional coverage (STATSGO2).        |
+| [SoilGrids](https://isric.org/explore/soilgrids)   | Global  | Continuous GeoTIFF rasters (250 m)   | Watersheds outside the U.S. or standardized global comparisons. |
+
+
+## Data to run the model
+
+### Climate Data
+
+*Used for: running the model*
+
+Climate data is the weather that drives your simulation. Precipitation and temperature set how much water comes in, whether it falls as rain or snow, and how quickly snow melts and water evaporates, which in turn shape soil moisture and streamflow. Temperature, radiation, humidity, wind, and CO₂ also control how plants transpire and grow, and how carbon and nitrogen cycle through the system. Unlike the spatial data, climate isn't a map, it's a daily time series: a value for every day of your simulation period.
+
+#### **Choosing a source: gridded first, local when you can**
+
+RHESSys reads one type of climate input per simulation: either gridded data (NetCDF) or local point data, not both. You may want to gather both for comparison or for running the model for different purposes (i.e. calibration) or at different scales (i.e. patch scale vs. basin scale), but each simulation can only use one type of input product.
+
+Gridded products are our recommended default, and the example data uses them in NetCDF format. They give you complete, gap-free coverage across your whole watershed, include most of the core inputs listed below, and are processed consistently across the area. That makes them the right choice when your watershed spans many grid cells, because they capture spatial patterns in climate that a single station can't. Common sources are gridMET, Daymet, and PRISM. 
+(In Development: Rscript tool to obtain gridMet data for the aoi created in the spatial data section. Will list the information the user will need to assemble once the tool is completed)
+
+Local station data comes from a weather station, snow sensor, or flux tower at or near your site. Use it when:
+  
+  -   you're working at a small scale, such as a hillslope or a small watershed that fits within one or two grid cells, where a coarse grid adds little
+  -   you need optional inputs that gridded products don't generally provide in NetCDF form (CO2, soil temperature, PAR, cloud cover, and so on), or inputs like irrigation or fertilizer that come from local records
+  -   you want a check on the gridded data, since gridded products smooth out local conditions, especially in mountains
+
+Typical local point data sources include NOAA GHCN-Daily, SNOTEL, flux tower networks such as AmeriFlux, and local agency or research-station records. The example data includes local point data as well.
+
+A few things to keep in mind with either type:
+
+  -   **Elevation**. A station or grid cell at a different elevation than your site will be off for temperature and snow.
+  -   **Representativeness**. A station is a single point, so make sure it resembles the area you're modeling (elevation, aspect, vegetation).
+  -   **Resolution**. A coarse grid can put your entire watershed in one or two cells, so you lose the spatial pattern.
+  -   **Time periods**. Your historic climate record should cover your simulation period plus spin-up, and ideally overlap with your observed streamflow so you can evaluate the results. You may also need projected future climate data which may not be available from all sources.
+  -   **Gaps**. Station records often have missing days, which need to be filled before you can use them.
+  -   **Units**. Check the units the data comes in as it will need to be converted to units RHESSys expects. 
+  -   **Projection**. The projection of NetCDF data may need to be reprojected.
+
+#### ***Historical gridded products***
+
+| Source | Coverage & resolution | Period | Variables | NetCDF? |
+|---|---|---|---|---|
+| gridMET | Contiguous U.S., ~4 km | 1979 to present | pr, tmmx, tmmn, srad, vs, th, rmax, rmin, sph, vpd (plus reference ET and fire-danger variables) | Yes. One file per variable per year |
+| Daymet V4 R1 | North America, Hawaii, Puerto Rico, 1 km | 1980 to last full calendar year | prcp, tmax, tmin, srad, vp, swe, dayl | Yes (CF-compliant), in a Lambert Conformal Conic projection rather than lat/lon |
+| PRISM | Contiguous U.S., 4 km and 800 m | Daily from 1981 | ppt, tmin, tmax, tmean, tdmean, vpdmin, vpdmax | Yes, via the web service (confirm for 800 m) |
+| Livneh | Continental U.S., southern Canada, Mexico, 1/16° (~6 km) | 1950–2013 (original); a CONUS version runs 1915–2018 | Precipitation, maximum and minimum temperature, wind speed | Yes (NetCDF-3). Versions differ, so check which one you use |
+
+
+
+#### ***Future climate projections***
+Future or alternate climates: Downscaled climate model output such as MACA, if you want to run scenarios.
+
+| Source | Coverage & resolution | Scenarios & period | Variables | NetCDF? |
+|---|---|---|---|---|
+| MACAv2-METDATA (CMIP5) | Conterminous U.S., ~4 km | Historical 1950–2005; RCP4.5 and RCP8.5, 2006–2100; 20 models | tasmax, tasmin, rhsmax, rhsmin, pr, rsds, uas, vas, huss | Check your source. The USGS-hosted copy moved from NetCDF to Zarr in 2024 |
+| LOCA2 (CMIP6), North America | Most of North America, 6 km | Historical 1950–2014; SSP2-4.5, SSP3-7.0, SSP5-8.5 to 2099; 27 models | Tmin, Tmax, precipitation (relative humidity max/min added in 2025) | Yes, from the LLNL download tool |
+| LOCA2-Hybrid (CMIP6), California | California, 3 km | See the LOCA site | Tmin, Tmax, precipitation, specific humidity, winds, relative humidity | Not verified |
+| NEX-GDDP-CMIP6 | Global (60°S to 90°N), 0.25° (~25 km) | Historical 1950–2014; SSP1-2.6, 2-4.5, 3-7.0, 5-8.5, 2015–2100; 35 models | Includes precipitation (kg/m²/s) and humidity (hurs, huss); see the tech note for the full list | Yes (NetCDF-4) |
+
+
+
+
+At minimum, RHESSys needs daily precipitation and daily minimum and maximum temperature. While the other data are optional they are advantageous. If you leave out the other meteorological and atmospheric inputs, RHESSys will estimate them internally or fall back on default values. That lets you run the model, but estimates are less accurate than observed or measured data, so the more inputs you can provide, the better the model can represent your site.
+
+This section lists the climate inputs RHESSys can take, along with the units each one needs, and points out the ones worth gathering first. Your data will not always be available in these units, so a conversion step will often be necessary. File formats and naming come later, in the Preprocessing chapter.
+
+#### ***Required***
+
+| Variable | What it's for | Units |
+|------------------|--------------------------------------------|-------------|
+| Precipitation (rain + snow)	| Total water input to the watershed.	| meters per day |
+| Maximum daily temperature	| Min/Max temperature determines whether precipitation falls as rain or snow, and drives snowmelt	|°C |
+| Minimum daily temperature | Min/Max temperature drives evapotranspiration and plant growth | °C |
+
+Temperature is also used to estimate other variables if not included.
+
+#### ***Core optional inputs***
+
+These are the optional inputs most users will want to gather if they can. They're available in common gridded products, and RHESSys can read them in gridded form. Providing them refines the surface energy balance, plant water stress, and evapotranspiration calculations, especially where internal estimates are least reliable (maybe should provide examples here - i.e. what type of locations are the most difficult to capture).
+
+| Variable | What it's for | Units | Common Gridded sources
+|------------------|--------------------------------------------|-------------|-----------------|
+| Relative humidity (daily, or daily max and min)	| Atmospheric moisture demand for evapotranspiration	| decimal (0 to 1)	| gridMET, (others)|
+| Vapor pressure deficit (VPD) |	How strongly the atmosphere pulls water from plants and soil |	Pa |	gridMET, (others) |
+| Specific humidity	| Alternate measure of atmospheric moisture	| kg/kg (daily average)	| gridMET |
+| Wind speed |	Affects evapotranspiration and snow processes |	meters per second | gridMET |
+| Wind direction | *                                           | degrees | if available |
+| Incoming shortwave radiation |	The solar energy driving photosynthesis and snowmelt |	Watts m2 daily average	| Daymet, gridMET |
+
+(*note to follow up on - is wind direction available in NetCDF from any source? want to include if it is)
+(** is there a way to input rain duration in gridded format?)
+
+You don't need each of the above. Humidity is available as relative humidity, specific humidity, or VPD, so pick whichever your source offers and convert to the units above. (Check which of these RHESSys uses when more than one is provided)
+
+#### ***Other optional inputs***
+
+RHESSys accepts many additional time series for specialized applications. However, these are less commonly available as gridded products, or at this time RHESSys can not read them in gridded form, so they may only be useful when using local climate data. (check to see if these can be read in as netcdf)
+
+| Variable | Units | RHESSys format
+|------------------|----------------------|--------------------|
+|average daily temperature | °C |
+|mean daytime temperature | °C |
+|mean night time temperature | °C |
+|night time temperature at sundown (used for soil heat flux) | °C |
+|mean daytime surface temperature | °C |
+|mean night time surface temperature | °C |
+|soil temperature | °C |
+|diurnal temperature range | °C/day |
+|dewpoint temperature | °C |
+|snow | meters |
+|duration of rainfall | hours per day |
+|day length | seconds |
+|incoming longwave radiation	| kJ per m² per day) |
+|incoming direct shortwave radiation | kJ per m² per day) |
+|incoming diffuse shortwave radiation | kJ per m² per day) |
+|incoming direct PAR radiation | kJ per m² per day) |
+|incoming diffuse PAR radiation | kJ per m² per day) |
+|Maximum Relative Humidity | decimal (0 to 1) |
+|Minimum Relative Humidity | decimal (0 to 1) |
+|carbon Dioxide | parts per million |
+|atmospheric transmissivity | 0-1 |
+|minimum daily temperature lapse rate with elevation | °C/m |
+|maximum daily temperature lapse rate with elevation | °C/m |
+|average daily temperature lapse rate with elevation | °C/m |
+|average daily precipitation lapse rate with elevation | m⁻¹ (fractional change per meter) |
+|seasonal or spatial LAI scalar | unitless |
+|LAI at met station | m²/m² |
+|% of sky covered by clounds | 0-1 |
+|Cloud density/optical thickness | 0-1|
+|nitrogen deposition as NO3 |	kg (meters2/day) |
+|nitrogen deposition as NH4 |	kg (meters2/day) |
+
+
+
+
+### Parameterization Data {#sec-parameterization}
+
+*Used for: running the model (the parameter values that go into the def files)*
+
+Climate data tells RHESSys what the weather does. Parameter values tell it how your vegetation and soils respond to it: how fast trees grow, how deep roots reach, how quickly water drains through the soil. These values live in the definition (def) files, which the next chapter covers in detail. Here, your job is to come up with a sensible starting value, and a plausible range, for the characteristics that matter most at your site.
+
+The range is the important part. The starting value goes into the def file, and the range is what you'll use to set bounds when you calibrate and run sensitivity analyses. So when you find a value in a paper, note the spread (minimum, maximum, and what species or soil it came from), not just a single number.
+
+#### Where to start
+
+Work through these roughly in order, since each one saves you effort on the next.
+
+1. **The RHESSys parameter library.** Check what already exists for your ecosystem before looking anywhere else. [The Parameter Library](https://github.com/RHESSys/ParameterLibrary) is a database of parameter sets contributed by researchers, and contains defaults for broad classes (i.e. decidous, evergreen), as well as parameterized files for different species and locations. The [Parameter Default Files](https://github.com/RHESSys/RHESSys/wiki/Parameter-Default-Files) page links to the parameters associated with the different inputs: zone (meterology), soil, landuse, canopy strata (vegetation), and fire. You'll find what parameters are available, the units, and the default values. This can give you an idea of which parameters are most important to your study for you to research.
+2. **Published RHESSys studies.** Papers from similar ecosystems often list the parameter values and ranges they used, sometimes in a supplement. For example, the supplement to (provide an example here) tabulates parameters with the lower and upper bounds used in a sensitivity analysis.
+3. **Trait databases and the wider literature.** For vegetation traits, [TRY](https://www.try-db.org/) is the largest plant trait database and is open access (you request the data through their site). The White et al. (2000, *Earth Interactions*) publication is a species-level compilation of documented ecophysiological parameters.
+4. **Local data.** Forest inventory plots, research station records, soil surveys, and your own measurements. These are the most representative of your site, so use them to narrow the ranges you found elsewhere.
+
+#### Vegetation characteristics
+
+| Characteristic | What it's for | Where to get it |
+|---|---|---|
+
+Perhaps include a table of the parameters we frequently calibrate as a guide to users on what parameters they are recommended to find ranges for.
+
+This may be where to also list data to use for target driven spin-up.
+
+
+
+#### Soil characteristics
+
+| Characteristic | What it's for | Where to get it |
+|---|---|---|
+
+Perhaps include a table of the parameters we frequently calibrate as a guide to users on what parameters they are recommended to find ranges for.
+
+Some of these characteristics are parameters in the def files, while others set the starting conditions for each patch in the worldfile. The next chapter sorts out which is which.
+
+#### Things to watch for
+
+- **Units rarely match.** Literature values often use different units than RHESSys. Specific leaf area, for instance, is often reported per unit of dry mass, but RHESSys works in carbon mass, so a conversion is needed. Conductivity might come in cm/hr, and pressure in kPa or cm. Check the units for every value you collect, and the next chapter lists the ones RHESSys expects.
+- **Vegetation classes.** Each class in your vegetation map (see the vegetation section above) needs a set of vegetation parameters, so make a list of the classes you'll use before you start collecting.
+- **Expect to adjust.** Literature values are rarely a perfect match for your site. The ranges you collect here are what make calibration manageable.
+
+Once you've gathered your values, they go into the def files, and the ranges will be used later during calibration/sensitivity analysis. The next chapter covers what's in those files and how they connect to the worldfile and the other inputs. Def files also exist for hillslopes, zones, and land use, and those come up there as well.
+
+
 
 ## Observational Data
 
--   used to constrain and evaluate hydrologic and ecophysiological parameterization
--   Types of observed data
-    -   utility (how will be used, i.e. veg values to initialize parameters, also to validate performance)
-    -   Hydrologic (i.e., Streamflow, Snow, Soil moisture)
-    -   Vegetation (i.e, LAI, Height, NPP, ET, rooting depth)
-    -   Soil (type, properties, texture) (polaris)
-    -   sources to obtain
+*Used for: calibrating and evaluating the model*
+
+Climate data and parameter values get the model running, but observations tell you whether it's running well. Observed data does two jobs. It constrains the model, narrowing the parameter ranges you collected in the last section toward values that fit your site. It also evaluates the model, showing whether simulated streamflow, snow, vegetation growth, and water use look like measured data. We treat this data as a requirement rather than an extra, because calibration needs something to calibrate against.
+
+Streamflow is the anchor and the one most projects start with. The other observations are worth gathering because several different parameter combinations can produce the same streamflow, and data on snow, vegetation, and evapotranspiration help show which combinations work for the right reasons. (Pointer to the Calibration chapter.) A common approach is to split by time, calibrating on some years and evaluating on others. That means your observed record needs to be long enough to split and should overlap your climate record.
+
+***Hydrologic observations***
+
+| Data | What it's for | Format & scale | Where to get it |
+|---|---|---|---|
+| Streamflow | The main calibration target. It integrates everything the model does with water, so it tests timing, volume, and low flows | Daily discharge at a gauge is usually reported in cubic feet per second. Use Rscript tool to convert to RHESSys output units | USGS NWIS (the `dataRetrieval` R package pulls it directly) or state and local agencies. Use the same gauge you chose as your watershed outlet |
+| Snow water equivalent (SWE) | Checks snow accumulation and melt timing, which matters most in snow-dominated basins | Point (SNOTEL) or gridded. SNODAS is a 1 km daily product from 30 September 2003 to present | [SNOTEL](https://www.drought.gov/data-maps-tools/snow-telemetry-snotel-snow-depth-and-snow-water-equivalent-products) (snow depth, SWE, precipitation, temperature), [SNODAS](https://nsidc.org/data/g02158) (contiguous U.S.), or the University of Arizona [daily 4 km SWE and snow depth](https://catalog-beta.data.gov/dataset/daily-4-km-gridded-swe-and-snow-depth-from-assimilated-in-situ-and-modeled-data-over-the-c) product |
+| Snow cover extent | Checks where and when snow is on the ground, which SWE stations can't show |  | MODIS snow cover products (via NASA Earthdata) |
+| Soil moisture and soil temperature (maybe include) | Checks how water is stored and used in the soil | Point sensors at fixed depths | Enhanced [SNOTEL](https://www.drought.gov/data-maps-tools/nrcs-snotel-snow-depth-products) sites, the Soil Climate Analysis Network ([SCAN](https://www.nrcs.usda.gov/wps/portal/wcc/home/dataAccessHelp/helpCenters)), or local research-station sensors |
+
+
+***Vegetation and ecosystem observations***
+
+| Data | What it's for | Format & scale | Where to get it |
+|---|---|---|---|
+| Leaf area index (LAI) | Checks canopy development and seasonality, and can also inform parameters | |MODIS LAI, published literature values, field measurements |
+| Canopy height, biomass, and stand structure | Checks vegetation growth over time, and doubles as starting conditions |  | Forest inventory plots, lidar, LANDFIRE height layers (see the vegetation section) |
+| Net primary production (NPP) and GPP | Checks carbon uptake and growth, the core ecophysiological output | | MODIS NPP, flux tower GPP, inventory-based growth estimates, published literature values |
+| Evapotranspiration (ET) | Checks the water that returns to the atmosphere, which separates vegetation water use from runoff | Flux tower point data, or gridded ET | AmeriFlux (eddy covariance towers), [OpenET](https://link.springer.com/10.1038/s44221-023-00181-7) (30 m ET for the contiguous U.S. from an ensemble of six models), or [ECOSTRESS](https://www.earthdata.nasa.gov/topics/evapotranspiration/data-access-tools) (70 m ET for CONUS) |
+| Rooting depth | Checks (or sets) how deep plants reach for water | Rarely observed directly | Local excavation studies and the literature.  |
+
+**Things to watch for**
+
+  -   Scale mismatch. A 500 m MODIS pixel covers a lot of ground compared with a 90 m patch. To compare fairly, aggregate your model output to the product's      resolution, or the other way around, rather than comparing a single patch to a single pixel.
+  -   Satellite products are estimates, not direct measurements. MODIS NPP is derived from the sum of the 8-day net photosynthesis products, so it carries its own model assumptions. Treat it as a useful check on patterns and magnitude, not ground truth. 
+data
+  -   Point data may not represent your basin. Gauges and sensors measure one place, and SNOTEL sites sit at specific elevations and settings. Think about whether the site looks like the area you're modeling.
+  -   Measurements have errors too. Streamflow is least certain at the highest and lowest flows. Keep that in mind when you judge how well the model matches.
+  -   Check the periods. Make sure the observations cover the same years as your climate record, plus spin-up, so there's something to compare against.
+
