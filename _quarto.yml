@@ -5,9 +5,12 @@ project:
     - images/
 
 book:
-  title: "RHESSys in Practice:"
-  subtitle: "Applied Ecohydrological Modeling"
+  title: "RHESSys in Practice: Applied Ecohydrological Modeling"
+  author: "Janet S. Choate, Naomi Tague, Ryan R. Bart"
+  cover-image: media/RhessysLogo_nobckgrnd.jpg
+  favicon: media/RhessysLogo_nobckgrnd.jpg
   page-navigation: true
+  site-url: https://jschoate.github.io/RHESSysBook/
   repo-url: https://github.com/jschoate/RHESSysBook
   
   page-footer:
