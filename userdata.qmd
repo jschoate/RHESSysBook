@@ -80,7 +80,7 @@ Vegetation maps tell RHESSys what's growing where, and they may provide addition
 ##### **Vegetation Data Sources Overview**
 
 
-| Dataset | Coveraage & scale  | Format & resolution   | Best for          |
+| Dataset | Coverage & scale  | Format & resolution   | Best for          |
 |---------|--------------------|-----------------------|-------------------|
 | [LANDFIRE](https://www.landfire.gov/)  | U.S. (CONUS, Alaska, Hawaii) | Categorical and continuous rasters (30 m)  | Detailed vegetation types plus cover and height layers in one source |
 | [NLCD](https://www.mrlc.gov/) | U.S. (CONUS)  | Categorical raster (30 m), with separate tree canopy and impervious layers | Broad land cover classes and simple, consistent classification       |
@@ -114,174 +114,241 @@ In the U.S., gNATSGO is the map-unit option that fills SSURGO gaps (using STATSG
 
 *Used for: running the model*
 
-Climate data is the weather that drives your simulation. Precipitation and temperature set how much water comes in, whether it falls as rain or snow, and how quickly snow melts and water evaporates, which in turn shape soil moisture and streamflow. Temperature, radiation, humidity, wind, and CO₂ also control how plants transpire and grow, and how carbon and nitrogen cycle through the system. Unlike the spatial data, climate isn't a map, it's a daily time series: a value for every day of your simulation period.
+Climate data describes the weather that drives your simulation. Precipitation and temperature determine how much water enters the watershed, whether it falls as rain or snow, and how quickly snow melts and water evaporates. These processes shape soil moisture and streamflow. Temperature, radiation, humidity, and wind also influence plant transpiration and growth, as well as carbon and nitrogen cycling.
 
-#### **Choosing a source: gridded first, local when you can**
+Most meteorological and atmospheric climate data must be provided as a daily time series, with a value for each day of the simulation period. At a minimum, RHESSys requires daily precipitation, minimum temperature, and maximum temperature. Providing additional daily climate data can improve how the model represents conditions at your site. When these optional inputs are not supplied, RHESSys will estimate these daily values internally or use default values. 
 
-RHESSys reads one type of climate input per simulation: either gridded data (NetCDF) or local point data, not both. You may want to gather both for comparison or for running the model for different purposes (i.e. calibration) or at different scales (i.e. patch scale vs. basin scale), but each simulation can only use one type of input product.
+Climate data may come from a single weather station, representing conditions at a specific location, or from a gridded dataset, representing conditions across cells covering your watershed.
 
-Gridded products are our recommended default, and the example data uses them in NetCDF format. They give you complete, gap-free coverage across your whole watershed, include most of the core inputs listed below, and are processed consistently across the area. That makes them the right choice when your watershed spans many grid cells, because they capture spatial patterns in climate that a single station can't. Common sources are gridMET, Daymet, and PRISM. 
-(In Development: Rscript tool to obtain gridMet data for the aoi created in the spatial data section. Will list the information the user will need to assemble once the tool is completed)
+This section explores the available climate data options so you can decide which sources and data types are the best fit for your project. Your data will rarely arrive in the units RHESSys requires, so expect to do some conversion during preprocessing. File formats, naming conventions, and preparation steps are covered in the Preprocessing chapter.
 
-Local station data comes from a weather station, snow sensor, or flux tower at or near your site. Use it when:
-  
-  -   you're working at a small scale, such as a hillslope or a small watershed that fits within one or two grid cells, where a coarse grid adds little
-  -   you need optional inputs that gridded products don't generally provide in NetCDF form (CO2, soil temperature, PAR, cloud cover, and so on), or inputs like irrigation or fertilizer that come from local records
-  -   you want a check on the gridded data, since gridded products smooth out local conditions, especially in mountains
+#### **Gridded or local data**
 
-Typical local point data sources include NOAA GHCN-Daily, SNOTEL, flux tower networks such as AmeriFlux, and local agency or research-station records. The example data includes local point data as well.
+RHESSys supports two approaches to input climate across a watershed: gridded climate data and local point data. Each simulation can only use one approach, not both. The two approaches differ in how climate is represented and assigned to the watershed, not simply in the file format used to store the data.
 
-A few things to keep in mind with either type:
+**Gridded products (recommended)**
 
-  -   **Elevation**. A station or grid cell at a different elevation than your site will be off for temperature and snow.
-  -   **Representativeness**. A station is a single point, so make sure it resembles the area you're modeling (elevation, aspect, vegetation).
-  -   **Resolution**. A coarse grid can put your entire watershed in one or two cells, so you lose the spatial pattern.
-  -   **Time periods**. Your historic climate record should cover your simulation period plus spin-up, and ideally overlap with your observed streamflow so you can evaluate the results. You may also need projected future climate data which may not be available from all sources.
-  -   **Gaps**. Station records often have missing days, which need to be filled before you can use them.
-  -   **Units**. Check the units the data comes in as it will need to be converted to units RHESSys expects. 
-  -   **Projection**. The projection of NetCDF data may need to be reprojected.
+Gridded products provide climate time series for regularly spaced cells covering a geographic area. Each cell has its own daily climate record, so different parts of a watershed can receive different climate inputs if the watershed spans across multiple grid cells.
 
-#### ***Historical gridded products***
+-   *Strengths:* Provides spatially distributed coverage across the watershed; offers consistent data across an area and often long historical records; commonly includes several of the meteorological variables RHESSys uses. Gridded climate model projections also make this approach practical for future-climate simulations.
+-   *Limitations:* Each grid cell represents an area rather than a specific measurement location, so local conditions may be smoothed or missed. This can be especially important in mountainous watersheds, where elevation, aspect, and topography create substantial differences in precipitation and temperature. Not all optional climate variables are available in gridded products
 
-| Source | Coverage & resolution | Period | Variables | NetCDF? |
-|---|---|---|---|---|
-| gridMET | Contiguous U.S., ~4 km | 1979 to present | pr, tmmx, tmmn, srad, vs, th, rmax, rmin, sph, vpd (plus reference ET and fire-danger variables) | Yes. One file per variable per year |
-| Daymet V4 R1 | North America, Hawaii, Puerto Rico, 1 km | 1980 to last full calendar year | prcp, tmax, tmin, srad, vp, swe, dayl | Yes (CF-compliant), in a Lambert Conformal Conic projection rather than lat/lon |
-| PRISM | Contiguous U.S., 4 km and 800 m | Daily from 1981 | ppt, tmin, tmax, tmean, tdmean, vpdmin, vpdmax | Yes, via the web service (confirm for 800 m) |
-| Livneh | Continental U.S., southern Canada, Mexico, 1/16° (~6 km) | 1950–2013 (original); a CONUS version runs 1915–2018 | Precipitation, maximum and minimum temperature, wind speed | Yes (NetCDF-3). Versions differ, so check which one you use |
+Common historical sources include gridMET, Daymet, and PRISM (see the tables below). For future climate simulations, use downscaled climate model products, such as LOCA or MACA.    
 
 
+The RHESSys example dataset uses gridded climate data. The preprocessing tools described later in this manual are intended to help users obtain and prepare gridded climate data for their own watersheds.
 
-#### ***Future climate projections***
-Future or alternate climates: Downscaled climate model output such as MACA, if you want to run scenarios.
+**Local point data**
 
-| Source | Coverage & resolution | Scenarios & period | Variables | NetCDF? |
-|---|---|---|---|---|
-| MACAv2-METDATA (CMIP5) | Conterminous U.S., ~4 km | Historical 1950–2005; RCP4.5 and RCP8.5, 2006–2100; 20 models | tasmax, tasmin, rhsmax, rhsmin, pr, rsds, uas, vas, huss | Check your source. The USGS-hosted copy moved from NetCDF to Zarr in 2024 |
-| LOCA2 (CMIP6), North America | Most of North America, 6 km | Historical 1950–2014; SSP2-4.5, SSP3-7.0, SSP5-8.5 to 2099; 27 models | Tmin, Tmax, precipitation (relative humidity max/min added in 2025) | Yes, from the LLNL download tool |
-| LOCA2-Hybrid (CMIP6), California | California, 3 km | See the LOCA site | Tmin, Tmax, precipitation, specific humidity, winds, relative humidity | Not verified |
-| NEX-GDDP-CMIP6 | Global (60°S to 90°N), 0.25° (~25 km) | Historical 1950–2014; SSP1-2.6, 2-4.5, 3-7.0, 5-8.5, 2015–2100; 35 models | Includes precipitation (kg/m²/s) and humidity (hurs, huss); see the tech note for the full list | Yes (NetCDF-4) |
+Local point data comes from individual weather stations, snow-monitoring sites, flux towers, or other measurement locations. Each station provides a daily climate record for its location. If multiple stations exist within or near your watershed, different parts of the watershed can be associated with different stations.
+
+-   *Strengths:* Represents measurements made at a specific location and may capture local conditions better than a gridded average, particularly when the station is within or close to the watershed and similar in elevation and exposure. Local records may also provide variables that are not commonly available in gridded products, and records like irrigation or fertilizer that come from local sources.
+-   *Limitations:* Stations are unevenly distributed and often unavailable in rugged terrain, remote basins, or unmonitored zones; missing data due to instrument outages; records may be shorter than gridded series; a single station may not be adequate for a large basin with complex terrain.
+
+Typical sources include NOAA GHCN-Daily, SNOTEL, flux tower networks such as AmeriFlux, and local agency or research-station records. If your watershed has several stations in or near it, you can use more than one. The example data includes local point data in addition gridded data. 
+[*(note: need to justify why, i.e. just for example purposes, for comparison with gridded climate, for calibration? - confirm if should use local data for calibration, but then may need to address issue of calibrating to local then using those params with gridded.....)*]{style="color: red;"}
+
+**Why gather both?** 
+
+Although a single RHESSys simulation can only use either gridded or local climate input, you may still want to obtain both types of data. For example, local observations can help you evaluate how well a gridded product represents conditions in your watershed. You can also run separate simulations using each approach and compare their results. This can help you understand how the choice of climate forcing affects model behavior and identify which data source is more appropriate for your application.
+
+You might choose local data when a well-maintained weather station provides a reliable record that represents the area of interest, particularly for site-scale modeling (sub-basin or patch scale) or when using local observations to support model calibration. Local data may also be necessary when your application depends on climate variables that are not available in gridded products. Gridded data is generally the more practical choice when you need spatially distributed climate forcing, consistent coverage across a watershed, or climate projections for future scenarios.
+
+#### Things to keep in mind
+
+-   ***Elevation.*** Climate conditions vary with elevation. RHESSys can account for elevation-related differences using the station elevation information and climate adjustment parameters associated with the input data. Check that the station or grid-cell elevations are accurate and that the data reasonably represent the elevation range of your watershed.
+-   ***Representativeness.*** A station measures conditions at one location. Consider its distance from the watershed and whether it is representative of the area being modeled (elevation, aspect, vegetation). 
+-   ***Resolution.*** Each grid cell acts as its own base station, and its climate applies to the part of your watershed inside it. Cell size therefore sets how many distinct climate series your watershed gets. A watershed that fits in one or two cells gets one or two distinct climate input series.
+-   ***Time periods.*** Your historical climate record should cover the simulation period, including spin-up, and ideally overlap with observed streamflow or other measurements used to evaluate model performance. Future simulations require climate projections that cover the desired period.
+-   ***Gaps.*** Station records may have missing days that need to be filled before use. Gridded products are often more complete.
+-   ***Units.*** Check the units supplied by the data source. They may differ from the units RHESSys expects and need to be converted.
+-   ***Projection and grid alignment.*** Gridded data may need to be reprojected or processed to align with your watershed and spatial datasets. Check the coordinate reference system, grid resolution, and cell alignment before using it.
 
 
+#### **Climate data formats**
+
+The spatial representation of climate data and its file format are separate considerations. Gridded climate products are commonly distributed as NetCDF files, which can store multiple variables, dates, and spatial grid cells in a single dataset. Local station records are commonly distributed as CSV, text, or other tabular files, with daily observations associated with individual stations. RHESSys has specific input requirements for each approach, so data may need to be converted or reorganized. The Preprocessing chapter describes the formats RHESSys supports and how to prepare the files. For now, just gather the data you will need for your project.
+
+Several sources provide gridded historical climate data and future climate projections. The sources below are commonly used in ecohydrological modeling and provide different combinations of climate variables, spatial resolutions, and time periods. You should check the available variables, coverage, units, and file formats a source offers.  Also check that the variables you need are supported by the RHESSys input method you plan to use.
+
+***Historical climate gridded products***
+
+| Source | Description | 
+|----------|---------------|
+|gridMET |	Daily meteorological data for the contiguous U.S.; includes precipitation, temperature, humidity, wind, and radiation |
+|Daymet |	High-resolution daily weather data for North America, Hawaii, and Puerto Rico |
+|PRISM |	High-resolution precipitation and temperature data for the contiguous U.S.|
+|Livneh	| Historical gridded meteorological data for the U.S. and surrounding regions |
+
+[*In development: R function to download gridMET (perhaps others) data for the area of interest you defined in the spatial data section. Include any inputs the user will need once the tool is complete. Like with the spatial data, will introduce it here so the user knows if they are going to download gridMET they can use a supplied function rather than doing it manually themselves.*]{style="color: red;"}
 
 
-At minimum, RHESSys needs daily precipitation and daily minimum and maximum temperature. While the other data are optional they are advantageous. If you leave out the other meteorological and atmospheric inputs, RHESSys will estimate them internally or fall back on default values. That lets you run the model, but estimates are less accurate than observed or measured data, so the more inputs you can provide, the better the model can represent your site.
+***Future projected climate gridded products***
 
-This section lists the climate inputs RHESSys can take, along with the units each one needs, and points out the ones worth gathering first. Your data will not always be available in these units, so a conversion step will often be necessary. File formats and naming come later, in the Preprocessing chapter.
+| Source | Description | 
+|----------|---------------|
+|LOCA2 |	Downscaled CMIP6 climate projections, including products specifically developed for California |
+|MACA	| Downscaled CMIP5 climate projections for the contiguous U.S.|
+|NEX-GDDP-CMIP6	| Global downscaled CMIP6 climate projections |
 
-#### ***Required***
+For the example dataset, we use gridMET NetCDF files for historical climate inputs. Its daily data, broad coverage, and range of meteorological variables make it a practical starting point for watershed modeling. For future climate simulations in California, LOCA2 is another useful option to investigate.
+
+#### **What to gather**
+
+***Required***
 
 | Variable | What it's for | Units |
-|------------------|--------------------------------------------|-------------|
-| Precipitation (rain + snow)	| Total water input to the watershed.	| meters per day |
-| Maximum daily temperature	| Min/Max temperature determines whether precipitation falls as rain or snow, and drives snowmelt	|°C |
-| Minimum daily temperature | Min/Max temperature drives evapotranspiration and plant growth | °C |
-
-Temperature is also used to estimate other variables if not included.
-
-#### ***Core optional inputs***
-
-These are the optional inputs most users will want to gather if they can. They're available in common gridded products, and RHESSys can read them in gridded form. Providing them refines the surface energy balance, plant water stress, and evapotranspiration calculations, especially where internal estimates are least reliable (maybe should provide examples here - i.e. what type of locations are the most difficult to capture).
-
-| Variable | What it's for | Units | Common Gridded sources
-|------------------|--------------------------------------------|-------------|-----------------|
-| Relative humidity (daily, or daily max and min)	| Atmospheric moisture demand for evapotranspiration	| decimal (0 to 1)	| gridMET, (others)|
-| Vapor pressure deficit (VPD) |	How strongly the atmosphere pulls water from plants and soil |	Pa |	gridMET, (others) |
-| Specific humidity	| Alternate measure of atmospheric moisture	| kg/kg (daily average)	| gridMET |
-| Wind speed |	Affects evapotranspiration and snow processes |	meters per second | gridMET |
-| Wind direction | *                                           | degrees | if available |
-| Incoming shortwave radiation |	The solar energy driving photosynthesis and snowmelt |	Watts m2 daily average	| Daymet, gridMET |
-
-(*note to follow up on - is wind direction available in NetCDF from any source? want to include if it is)
-(** is there a way to input rain duration in gridded format?)
-
-You don't need each of the above. Humidity is available as relative humidity, specific humidity, or VPD, so pick whichever your source offers and convert to the units above. (Check which of these RHESSys uses when more than one is provided)
-
-#### ***Other optional inputs***
-
-RHESSys accepts many additional time series for specialized applications. However, these are less commonly available as gridded products, or at this time RHESSys can not read them in gridded form, so they may only be useful when using local climate data. (check to see if these can be read in as netcdf)
-
-| Variable | Units | RHESSys format
-|------------------|----------------------|--------------------|
-|average daily temperature | °C |
-|mean daytime temperature | °C |
-|mean night time temperature | °C |
-|night time temperature at sundown (used for soil heat flux) | °C |
-|mean daytime surface temperature | °C |
-|mean night time surface temperature | °C |
-|soil temperature | °C |
-|diurnal temperature range | °C/day |
-|dewpoint temperature | °C |
-|snow | meters |
-|duration of rainfall | hours per day |
-|day length | seconds |
-|incoming longwave radiation	| kJ per m² per day) |
-|incoming direct shortwave radiation | kJ per m² per day) |
-|incoming diffuse shortwave radiation | kJ per m² per day) |
-|incoming direct PAR radiation | kJ per m² per day) |
-|incoming diffuse PAR radiation | kJ per m² per day) |
-|Maximum Relative Humidity | decimal (0 to 1) |
-|Minimum Relative Humidity | decimal (0 to 1) |
-|carbon Dioxide | parts per million |
-|atmospheric transmissivity | 0-1 |
-|minimum daily temperature lapse rate with elevation | °C/m |
-|maximum daily temperature lapse rate with elevation | °C/m |
-|average daily temperature lapse rate with elevation | °C/m |
-|average daily precipitation lapse rate with elevation | m⁻¹ (fractional change per meter) |
-|seasonal or spatial LAI scalar | unitless |
-|LAI at met station | m²/m² |
-|% of sky covered by clounds | 0-1 |
-|Cloud density/optical thickness | 0-1|
-|nitrogen deposition as NO3 |	kg (meters2/day) |
-|nitrogen deposition as NH4 |	kg (meters2/day) |
+|---|---|---|
+| Precipitation (rain + snow) | Total water input to the watershed | meters per day |
+| Minimum and maximum daily temperature | Partitions precipitation into rain and snow, drives snowmelt, and influences evapotranspiration and plant growth | °C |
 
 
+
+***Core optional inputs***
+
+These are the optional inputs most users will want to gather if they can. They're available in common gridded products, and RHESSys can read them in gridded form. Providing them refines the surface energy balance, plant water stress, and evapotranspiration calculations, especially where RHESSys's internal estimates are least reliable [add examples of the kinds of locations that are hardest to capture].
+
+| Variable | What it's for | Units | Common gridded sources |
+|---|---|---|---|
+| Relative humidity (daily, or daily max and min) | Atmospheric moisture demand for evapotranspiration | decimal (0 to 1) | gridMET |
+| Vapor pressure deficit (VPD) | How strongly the atmosphere pulls water from plants and soil | Pa | gridMET, PRISM (min and max) |
+| Specific humidity | Alternate measure of atmospheric moisture | kg/kg (daily average) | gridMET |
+| Incoming shortwave radiation | The solar energy driving photosynthesis and snowmelt | W/m² (daily average) | gridMET, Daymet |
+| Wind speed | Aerodynamic conductance and canopy/surface evaporation | meters per second | gridMET, Livneh |
+| *Wind direction (fire model) | directional fire spread | degrees | gridMET |
+
+* [*Wind direction is not yet supported by RHESSys gridded reader*]{style="color: red;"}
+
+
+
+You don't need all of these. Humidity is available as relative humidity, specific humidity, or VPD, so pick whichever your source offers and convert it to the units above. [*Check which one RHESSys uses when more than one is provided.*]{style="color: red;"}
+
+***Other optional inputs***
+
+RHESSys can use additional climate and atmospheric inputs for specialized applications. Some are available from gridded products, while others are more commonly obtained from local measurements or other sources. Support for these variables also depends on the input method being used. If your application requires one of these inputs, check its availability and RHESSys input support before choosing your data source.
+
+::: {.callout-note collapse="true" title="All other optional climate and dated sequence inputs"}
+
+| Variable | Units |
+|---|---|
+| **Temperature** | |
+| Average daily temperature | °C |
+| Mean daytime temperature | °C |
+| Mean night time temperature | °C |
+| Night time temperature at sundown (used for soil heat flux) | °C |
+| Mean daytime surface temperature | °C |
+| Mean night time surface temperature | °C |
+| Soil temperature | °C |
+| Diurnal temperature range | °C/day |
+| Dewpoint temperature | °C |
+| **Precipitation and snow** | |
+| Snow | meters |
+| Duration of rainfall | hours per day |
+| **Radiation and light** | |
+| Day length | seconds |
+| Incoming longwave radiation | kJ per m² per day |
+| Incoming direct shortwave radiation | kJ per m² per day |
+| Incoming diffuse shortwave radiation | kJ per m² per day |
+| Incoming direct PAR radiation | kJ per m² per day |
+| Incoming diffuse PAR radiation | kJ per m² per day |
+| Atmospheric transmissivity | 0 to 1 |
+| Percent of sky covered by clouds | 0 to 1 |
+| Cloud density/optical thickness | 0 to 1 |
+| **Humidity** | |
+| Maximum relative humidity | decimal (0 to 1) |
+| Minimum relative humidity | decimal (0 to 1) |
+| **Atmospheric chemistry** | |
+| Carbon dioxide | parts per million |
+| Nitrogen deposition as NO₃ | kg per m² per day |
+| Nitrogen deposition as NH₄ | kg per m² per day |
+| **Lapse rates and scaling** | |
+| Minimum daily temperature lapse rate with elevation | °C/m |
+| Maximum daily temperature lapse rate with elevation | °C/m |
+| Average daily temperature lapse rate with elevation | °C/m |
+| Average daily precipitation lapse rate with elevation | m⁻¹ (fractional change per meter) |
+| Seasonal or spatial LAI scalar | unitless |
+| LAI at met station | m²/m² |
+
+
+**Dated Timeseries Inputs**
+
+Human induced and other environmental and management timeseries inputs can also be included in addition to climate data. 
+
+| Variable | Units |
+|---|---|
+| Irrigation | meters |
+| Fertilizer application | kg (meters2/day) |
+| Snow melt |  |
+| Biomass removal |  |
+| Probability of fire spread |  |
+| Phosphorus |  |
+| Carbon list to grazing animals |  |
+
+
+
+:::
 
 
 ### Parameterization Data {#sec-parameterization}
 
-*Used for: running the model (the parameter values that go into the def files)*
+*Used for: running the model*
 
-Climate data tells RHESSys what the weather does. Parameter values tell it how your vegetation and soils respond to it: how fast trees grow, how deep roots reach, how quickly water drains through the soil. These values live in the definition (def) files, which the next chapter covers in detail. Here, your job is to come up with a sensible starting value, and a plausible range, for the characteristics that matter most at your site.
+Climate data tells RHESSys what the weather does. Parameter values describe the physical, hydrologic, and ecological characteristics of your watershed and how the model represents the processes that respond to those conditions. These include soil properties, vegetation characteristics, and parameters controlling processes such as infiltration, drainage, plant growth, and evapotranspiration.
 
-The range is the important part. The starting value goes into the def file, and the range is what you'll use to set bounds when you calibrate and run sensitivity analyses. So when you find a value in a paper, note the spread (minimum, maximum, and what species or soil it came from), not just a single number.
+Some background research will likely be needed to identify reasonable parameter values for your watershed. However, you don't need to research every parameter or establish all of your values before moving on to the next steps. Parameterization is an iterative process. As you work through the RHESSys input files and become more familiar with the model, you will gain a better understanding of what individual parameters represent, which ones are relevant to your application, and where additional information may be needed.
 
-#### Where to start
+Start by identifying existing parameter sets and information available for your ecosystem. These can provide a starting point as you develop your model. As you work through the model setup, you can return to the literature, datasets, and other sources to investigate particular parameters, refine values, and identify plausible ranges for sensitivity analysis and calibration.
 
-Work through these roughly in order, since each one saves you effort on the next.
+The following sources provide places to start your research and return to as needed throughout model development.
 
-1. **The RHESSys parameter library.** Check what already exists for your ecosystem before looking anywhere else. [The Parameter Library](https://github.com/RHESSys/ParameterLibrary) is a database of parameter sets contributed by researchers, and contains defaults for broad classes (i.e. decidous, evergreen), as well as parameterized files for different species and locations. The [Parameter Default Files](https://github.com/RHESSys/RHESSys/wiki/Parameter-Default-Files) page links to the parameters associated with the different inputs: zone (meterology), soil, landuse, canopy strata (vegetation), and fire. You'll find what parameters are available, the units, and the default values. This can give you an idea of which parameters are most important to your study for you to research.
-2. **Published RHESSys studies.** Papers from similar ecosystems often list the parameter values and ranges they used, sometimes in a supplement. For example, the supplement to (provide an example here) tabulates parameters with the lower and upper bounds used in a sensitivity analysis.
-3. **Trait databases and the wider literature.** For vegetation traits, [TRY](https://www.try-db.org/) is the largest plant trait database and is open access (you request the data through their site). The White et al. (2000, *Earth Interactions*) publication is a species-level compilation of documented ecophysiological parameters.
-4. **Local data.** Forest inventory plots, research station records, soil surveys, and your own measurements. These are the most representative of your site, so use them to narrow the ranges you found elsewhere.
+#### **Finding Parameter Information**
 
-#### Vegetation characteristics
+You may find that some parameters are already well represented in existing RHESSys parameter sets, while others require additional research or site-specific information. Not all parameter values come directly from measured data. Some are obtained from published literature, regional datasets, field measurements, or existing studies. Others may require estimation, calibration, or adjustment during model development. The following sources can help you identify starting values, investigate individual parameters, and determine whether the values you have selected are appropriate for your watershed.
 
-| Characteristic | What it's for | Where to get it |
-|---|---|---|
+-   **The RHESSys Parameter Library**. Check what already exists for your ecosystem before developing parameter values from scratch. The Parameter Library is a collection of parameter sets and default files contributed by RHESSys researchers. It includes parameterizations for different vegetation types and species, as well as default files for zone, soil, landuse, and fire. These can provide useful starting points, although you will need to consider how well they represent your watershed and modeling objectives.\
+The Parameter Default Files documentation describes the parameters associated with the different RHESSys default files, including their names, descriptions, units, and default values. This can help you identify which parameters may need additional research.
 
-Perhaps include a table of the parameters we frequently calibrate as a guide to users on what parameters they are recommended to find ranges for.
+-   **Published RHESSys studies**. Look for studies involving similar ecosystems, vegetation types, soils, or modeling applications. Published studies often report the parameter values used and, in some cases, the ranges explored during sensitivity analysis or calibration. Supplementary materials can be particularly useful because they may provide more detailed parameter tables than the main publication.
 
-This may be where to also list data to use for target driven spin-up.
+-   **Trait databases and the wider literature**. Vegetation trait databases can provide information about species characteristics and physiological properties. [TRY](https://www.try-db.org/TryWeb/Home.php) is a large plant trait database that provides access to published plant trait measurements. The White et al. (2000, Earth Interactions) publication is another useful reference, compiling documented species-level ecophysiological parameters. Soil surveys, hydrologic studies, and other ecological literature can also provide values for properties that are difficult to measure directly.
+
+-   **Local data**. Look for information collected within or near your watershed, including forest inventory plots, research station records, soil surveys, field measurements, and previous studies. Local information can help determine whether values from regional datasets or published studies are appropriate for your application and narrow the ranges you consider reasonable.
+
+#### **Watershed Characteristics to Consider**
+
+To develop appropriate parameter values, you will need some understanding of the physical and ecological characteristics of your watershed. The purpose of gathering this information is not necessarily to find an exact value for every parameter, but to understand your watershed well enough to make informed parameterization decisions. The information you need will depend on your modeling objectives and the processes you intend to represent.
+
+|Data category | Information to research |
+|--------------|-------------------------|
+|Soil characteristics | Soil texture, depth, porosity, hydraulic conductivity, water-holding capacity, and other properties influencing infiltration, drainage, and water storage |
+|Topographic and hydrologic characteristics | groundwater conditions, drainage characteristics, and subsurface properties |
+|Vegetation characteristics |	Plant functional types, rooting depth, leaf area, height, phenology, photosynthetic characteristics, and vegetation water-use properties |
+|Zone characteristics |Elevation-related climate patterns, including changes in precipitation with elevation; temperature thresholds used to distinguish snow from rain; nitrogen deposition; and atmospheric CO₂ concentrations, where relevant to the modeling application.| 
+|Land cover and land use |	Land cover types, development, impervious surfaces, land use history, and spatial distribution of land cover|
+|Disturbance history |	History of fire, vegetation removal, harvesting, land conversion, and other disturbances that may influence watershed conditions
+|Fire characteristics |	Where WMFire is being used, vegetation and fuel characteristics, fire history, fire return intervals, and information relevant to fire behavior and effects |
 
 
 
-#### Soil characteristics
+#### **Things to consider**
 
-| Characteristic | What it's for | Where to get it |
-|---|---|---|
+-   Units rarely match. Published values may use different units than RHESSys expects. Specific leaf area, for example, is often reported per unit of dry mass, whereas RHESSys uses carbon mass, requiring a conversion. Hydraulic conductivity may be reported in cm/hr, while other sources use different units. Check the units for every value you collect. The next chapter describes the units expected by RHESSys.
 
-Perhaps include a table of the parameters we frequently calibrate as a guide to users on what parameters they are recommended to find ranges for.
+-   Vegetation and soil classes matter. The vegetation and soil classes represented in your watershed may require different parameter values. Each vegetation class (or plant functional type) in your model needs an appropriate set of vegetation parameters. Similarly, differences in soil types may require separate soil parameterizations. Identify the classes you intend to represent before collecting values.
 
-Some of these characteristics are parameters in the def files, while others set the starting conditions for each patch in the worldfile. The next chapter sorts out which is which.
+-   Values vary across ecosystems and species. A parameter value reported for one species, soil type, or region may not be appropriate for another. Consider the conditions under which a value was measured or used, and avoid treating published values as universally applicable.
 
-#### Things to watch for
+-   Focus your research. The amount of information available and the level of detail needed will vary among parameters. Start by researching parameters that relate most directly to your modeling objectives and the processes you intend to investigate. As you become more familiar with the model and begin evaluating its behavior, you may identify other parameters that need closer attention. Sensitivity analysis can help you understand how changes in parameter values influence model results.
 
-- **Units rarely match.** Literature values often use different units than RHESSys. Specific leaf area, for instance, is often reported per unit of dry mass, but RHESSys works in carbon mass, so a conversion is needed. Conductivity might come in cm/hr, and pressure in kPa or cm. Check the units for every value you collect, and the next chapter lists the ones RHESSys expects.
-- **Vegetation classes.** Each class in your vegetation map (see the vegetation section above) needs a set of vegetation parameters, so make a list of the classes you'll use before you start collecting.
-- **Expect to adjust.** Literature values are rarely a perfect match for your site. The ranges you collect here are what make calibration manageable.
+-   Expect to make adjustments. Published values and existing parameter sets provide starting points, not necessarily final values for your watershed. Some parameters may need to be estimated, while others may be refined through sensitivity analysis and calibration. Keep track of the sources and assumptions behind the values you select.
 
-Once you've gathered your values, they go into the def files, and the ranges will be used later during calibration/sensitivity analysis. The next chapter covers what's in those files and how they connect to the worldfile and the other inputs. Def files also exist for hillslopes, zones, and land use, and those come up there as well.
+You can begin developing your RHESSys input files with the parameter values currently available to you. As you work through the model setup and begin running simulations, you may identify parameters that need further investigation or adjustment. Keep track of the sources and assumptions behind your selected values so you can revisit them as needed. The next chapter describes the RHESSys default files, the parameters they contain, and how they relate to the worldfile and other model inputs.
+
+
+
+
+
+
 
 
 
@@ -289,18 +356,20 @@ Once you've gathered your values, they go into the def files, and the ranges wil
 
 *Used for: calibrating and evaluating the model*
 
-Climate data and parameter values get the model running, but observations tell you whether it's running well. Observed data does two jobs. It constrains the model, narrowing the parameter ranges you collected in the last section toward values that fit your site. It also evaluates the model, showing whether simulated streamflow, snow, vegetation growth, and water use look like measured data. We treat this data as a requirement rather than an extra, because calibration needs something to calibrate against.
+Climate data and parameter values get the model running, but observations tell you whether it's running well and reproducing conditions at your watershed. Observed data serve two purposes: they provide targets for calibration, helping identify parameter values that produce realistic model behavior, and they provide an independent basis for evaluating how well the model represents observed conditions.
 
-Streamflow is the anchor and the one most projects start with. The other observations are worth gathering because several different parameter combinations can produce the same streamflow, and data on snow, vegetation, and evapotranspiration help show which combinations work for the right reasons. (Pointer to the Calibration chapter.) A common approach is to split by time, calibrating on some years and evaluating on others. That means your observed record needs to be long enough to split and should overlap your climate record.
+Streamflow is a common starting point for watershed calibration, but other observations can provide important information about how the model represents different parts of the watershed system. Not every application will have adequate streamflow observations. Snow accumulation and melt, vegetation growth, and evapotranspiration help evaluate processes that streamflow alone cannot fully constrain. Using multiple types of observations can also help distinguish between different parameter combinations that produce similar streamflow results. (Pointer to the Calibration chapter.)
+
+Ideally, you should have observations covering enough of the simulation period to use some data for calibration and reserve others for independent evaluation. The observation period should overlap the climate record used to drive the model, allowing you to compare simulated and observed conditions over the same period.
 
 ***Hydrologic observations***
 
 | Data | What it's for | Format & scale | Where to get it |
 |---|---|---|---|
-| Streamflow | The main calibration target. It integrates everything the model does with water, so it tests timing, volume, and low flows | Daily discharge at a gauge is usually reported in cubic feet per second. Use Rscript tool to convert to RHESSys output units | USGS NWIS (the `dataRetrieval` R package pulls it directly) or state and local agencies. Use the same gauge you chose as your watershed outlet |
-| Snow water equivalent (SWE) | Checks snow accumulation and melt timing, which matters most in snow-dominated basins | Point (SNOTEL) or gridded. SNODAS is a 1 km daily product from 30 September 2003 to present | [SNOTEL](https://www.drought.gov/data-maps-tools/snow-telemetry-snotel-snow-depth-and-snow-water-equivalent-products) (snow depth, SWE, precipitation, temperature), [SNODAS](https://nsidc.org/data/g02158) (contiguous U.S.), or the University of Arizona [daily 4 km SWE and snow depth](https://catalog-beta.data.gov/dataset/daily-4-km-gridded-swe-and-snow-depth-from-assimilated-in-situ-and-modeled-data-over-the-c) product |
-| Snow cover extent | Checks where and when snow is on the ground, which SWE stations can't show |  | MODIS snow cover products (via NASA Earthdata) |
-| Soil moisture and soil temperature (maybe include) | Checks how water is stored and used in the soil | Point sensors at fixed depths | Enhanced [SNOTEL](https://www.drought.gov/data-maps-tools/nrcs-snotel-snow-depth-products) sites, the Soil Climate Analysis Network ([SCAN](https://www.nrcs.usda.gov/wps/portal/wcc/home/dataAccessHelp/helpCenters)), or local research-station sensors |
+| Streamflow | The main calibration target. It integrates everything the model does with water, so it tests timing, volume, and low flows | Daily discharge at a gauge, commonly reported in cubic feet per second (cfs). Convert observations to the units used by the RHESSys output before comparison | USGS NWIS (the `dataRetrieval` R package pulls it directly) or state and local agencies. Use the same gauge you chose as your watershed outlet |
+| Snow water equivalent (SWE) | Checks snow accumulation and melt timing, which matters most in snow-dominated basins | Point (SNOTEL) or gridded (SNODAS is a 1 km daily product) | [SNOTEL](https://www.drought.gov/data-maps-tools/snow-telemetry-snotel-snow-depth-and-snow-water-equivalent-products) (snow depth, SWE, precipitation, temperature), [SNODAS](https://nsidc.org/data/g02158) (contiguous U.S.), or the University of Arizona [daily 4 km SWE and snow depth](https://catalog-beta.data.gov/dataset/daily-4-km-gridded-swe-and-snow-depth-from-assimilated-in-situ-and-modeled-data-over-the-c) product |
+| Snow cover extent | Checks where and when snow is on the ground, which SWE stations can't show |Satellite-derived gridded data; MODIS provides daily snow cover at approximately 500 m resolution  | MODIS snow cover products (via NASA Earthdata) |
+| Soil moisture and soil temperature (maybe include) | Provides information on soil water storage, useful for evaluating soil moisture dynamics and seasonal patterns | Point sensors at fixed depths | Enhanced [SNOTEL](https://www.drought.gov/data-maps-tools/nrcs-snotel-snow-depth-products) sites, the Soil Climate Analysis Network ([SCAN](https://www.nrcs.usda.gov/wps/portal/wcc/home/dataAccessHelp/helpCenters)), or local research-station sensors |
 
 
 ***Vegetation and ecosystem observations***
@@ -308,17 +377,19 @@ Streamflow is the anchor and the one most projects start with. The other observa
 | Data | What it's for | Format & scale | Where to get it |
 |---|---|---|---|
 | Leaf area index (LAI) | Checks canopy development and seasonality, and can also inform parameters | |MODIS LAI, published literature values, field measurements |
-| Canopy height, biomass, and stand structure | Checks vegetation growth over time, and doubles as starting conditions |  | Forest inventory plots, lidar, LANDFIRE height layers (see the vegetation section) |
-| Net primary production (NPP) and GPP | Checks carbon uptake and growth, the core ecophysiological output | | MODIS NPP, flux tower GPP, inventory-based growth estimates, published literature values |
-| Evapotranspiration (ET) | Checks the water that returns to the atmosphere, which separates vegetation water use from runoff | Flux tower point data, or gridded ET | AmeriFlux (eddy covariance towers), [OpenET](https://link.springer.com/10.1038/s44221-023-00181-7) (30 m ET for the contiguous U.S. from an ensemble of six models), or [ECOSTRESS](https://www.earthdata.nasa.gov/topics/evapotranspiration/data-access-tools) (70 m ET for CONUS) |
+| Canopy height, biomass, and stand structure | These are especially useful for establishing vegetation characteristics, initial conditions, and to evaluate vegetation growth. |  | Forest inventory plots, lidar, LANDFIRE height layers (see the vegetation section) |
+| Net primary production (NPP) and GPP | Evaluates modeled carbon uptake and vegetation productivity | | MODIS NPP, flux tower GPP, inventory-based growth estimates, published literature values |
+| Evapotranspiration (ET) | This is an important independent measure of watershed water balance and vegetation water use | Flux tower point data, or gridded ET | AmeriFlux (eddy covariance towers), [OpenET](https://link.springer.com/10.1038/s44221-023-00181-7) (30 m ET for the contiguous U.S. from an ensemble of six models), or [ECOSTRESS](https://www.earthdata.nasa.gov/topics/evapotranspiration/data-access-tools) (70 m ET for CONUS) |
 | Rooting depth | Checks (or sets) how deep plants reach for water | Rarely observed directly | Local excavation studies and the literature.  |
 
 **Things to watch for**
 
-  -   Scale mismatch. A 500 m MODIS pixel covers a lot of ground compared with a 90 m patch. To compare fairly, aggregate your model output to the product's      resolution, or the other way around, rather than comparing a single patch to a single pixel.
-  -   Satellite products are estimates, not direct measurements. MODIS NPP is derived from the sum of the 8-day net photosynthesis products, so it carries its own model assumptions. Treat it as a useful check on patterns and magnitude, not ground truth. 
-data
-  -   Point data may not represent your basin. Gauges and sensors measure one place, and SNOTEL sites sit at specific elevations and settings. Think about whether the site looks like the area you're modeling.
-  -   Measurements have errors too. Streamflow is least certain at the highest and lowest flows. Keep that in mind when you judge how well the model matches.
-  -   Check the periods. Make sure the observations cover the same years as your climate record, plus spin-up, so there's something to compare against.
+-   Scale mismatch. A 500 m MODIS pixel covers a much larger area than a 90 m model cell. Before comparing results, make sure the spatial scales are compatible. You may need to aggregate model output to the resolution of the observational product or otherwise account for differences in spatial coverage.
 
+-   Satellite products are estimates, not direct measurements. Products such as MODIS NPP and gridded ET are derived from satellite observations combined with models and assumptions. They are useful for evaluating spatial patterns and general magnitudes, but should not be treated as ground truth.
+
+-   Point data may not represent your watershed. Gauges and sensors measure conditions at specific locations. SNOTEL sites, for example, are located at particular elevations and landscape settings that may not represent the rest of your watershed. Consider how representative the measurement location is of the area you're modeling.
+
+-   Measurements have uncertainty too. Observations are not error-free. Streamflow measurements, for example, are often less certain at very high and very low flows. Account for measurement uncertainty when evaluating model performance.
+
+-   Check the observation period. Make sure observations cover the years you plan to use for calibration and evaluation and overlap the climate data used to drive the model. Remember that the simulation period may also include a spin-up period, which generally does not need to have corresponding observations.
