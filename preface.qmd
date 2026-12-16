@@ -11,37 +11,13 @@ You do not need to be an expert in modeling, R, GIS, Unix/Linux, or Git to use t
 -   **Git/GitHub**: Basic familiarity with Git and GitHub will be useful when obtaining RHESSys and working with model versions. If you are new to Git or GitHub, [GitHub Skills](https://learn.github.com/skills) provides interactive, hands-on lessons for learning the basics of GitHub and version control.
 -   **Docker**: Provides a way to run RHESSys in a preconfigured software environment, without having to install and configure all of the RHESSys dependencies individually. You do not need prior experience with Docker to follow the installation instructions in this manual. If you would like to learn more about Docker before getting started, see the [Docker documentation](https://docs.docker.com/get-started/docker-overview/).
 
-## Conventions
-
-Consistent formatting, icons, and visual cues are used throughout to distinguish commands, file names, code, important notes, and other types of information. The conventions below will help you interpret these elements as you work through the manual and recognize what to enter, what to modify, and what to expect as you work through examples. (This is a placeholder for now. As I decide what different elements to use I'll edit this table)
-
-| Element        | Meaning                                                                    |
-|:-----------------------------------|:-----------------------------------|
-| `code`         | Commands, code, file names, variables, or other text entered or referenced |
-| **bold**       | Important terms, actions, or interface elements                            |
-| *italics*      | Emphasis or terminology being introduced                                   |
-| ⚠️ **Warning** | Something that could cause an error, unexpected result, or loss of work    |
-| 💡 **Tip**     | A useful suggestion or shortcut                                            |
-| **Note**       | Additional context or clarification                                        |
-| →              | A navigation step or sequence of actions                                   |
-
 ## Manual Structure
 
 This manual is organized around the workflow of developing a RHESSys modeling project. We start with project design and planning, then work our way through data preparation, model setup, simulation, and evaluation. That's roughly the order you'll move through a RHESSys project---but don't expect a project to always follow that path exactly. In practice, you'll often move back and forth between steps as you make decisions, discover problems, and refine your model. By working through the key processes and how they fit together, you'll have the foundation you need to move between steps and understand what you're doing and why.
 
 The sections and chapters build on one another, introducing concepts and materials as they become relevant. Throughout the manual, we'll use exercises and an example dataset to work through the RHESSys workflow. You can follow along with the example data as you learn, seeing how the different pieces of a RHESSys project come together. Once you're comfortable with the workflow, you can apply the same approach to your own data and research questions.
 
-#### **Follow the workflow**
-
-If you are new to RHESSys, we recommend working through the chapters in sequence. Each concept and file will be introduced before you need it and then used in the sections that follow, building on what you've already learned. This provides the context and materials needed for each step and helps you build a complete understanding of the RHESSys workflow.
-
-#### **Jump to a specific topic**
-
-If you already have experience with RHESSys, you can use the navigation, table of contents, and links throughout the manual to go directly to a particular topic or procedure.
-
-#### **Quick start**
-
-Want to get started immediately? The \[Quick Start Guide\](forthcoming) provides a streamlined path through the minimum steps needed to run the example RHESSys project. For a fuller understanding of the modeling workflow, we recommend working through the manual in sequence.
+If you are new to RHESSys, we recommend working through the chapters in sequence. Each concept and file will be introduced before you need it and then used in the sections that follow, building on what you've already learned. This provides the context and materials needed for each step and helps you build a complete understanding of the RHESSys workflow. If you already have experience with RHESSys, you can use the navigation, table of contents, and links throughout the manual to go directly to a particular topic or procedure.
 
 ## Support/Resources
 
